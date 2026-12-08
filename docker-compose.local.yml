@@ -1,10 +1,10 @@
 services:
-  wifi-api-local:
+  system-wifi-local:
     build:
       context: .
       dockerfile: Dockerfile.dev
-    image: wifi-api:local
-    container_name: wifi-api-local
+    image: system-wifi:local
+    container_name: system-wifi-local
     restart: unless-stopped
     env_file:
       - .env

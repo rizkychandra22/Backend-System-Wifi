@@ -1,20 +1,20 @@
 services:
-  wifi-api-prod:
+  api-production:
     build:
       context: .
       network: host
-    image: wifi-api:prod
-    container_name: wifi-api-prod
+    image: api:production
+    container_name: api-production
     restart: unless-stopped
-    env_file: .env.prod
+    env_file: .env.production
     network_mode: host
 
-  wifi-api-dev:
+  api-development:
     build:
       context: .
       network: host
-    image: wifi-api:dev
-    container_name: wifi-api-dev
+    image: api:development
+    container_name: api-development
     restart: unless-stopped
-    env_file: .env.dev
+    env_file: .env.development
     network_mode: host

@@ -1,7 +1,7 @@
 package seeder
 
 import (
-	"backend-wifi/models"
+	"system-wifi/models"
 	"log"
 	"os"
 

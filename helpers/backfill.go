@@ -1,8 +1,8 @@
 package helpers
 
 import (
-	"backend-wifi/config"
-	"backend-wifi/models"
+	"system-wifi/config"
+	"system-wifi/models"
 	"log"
 )
 

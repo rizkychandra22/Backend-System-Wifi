@@ -1,11 +1,11 @@
 package main
 
 import (
-	"backend-wifi/config"
-	"backend-wifi/helpers"
-	"backend-wifi/models"
-	"backend-wifi/models/seeder"
-	"backend-wifi/routes"
+	"system-wifi/config"
+	"system-wifi/helpers"
+	"system-wifi/models"
+	"system-wifi/models/seeder"
+	"system-wifi/routes"
 	"log"
 	"net/http"
 	"os"
@@ -83,7 +83,7 @@ func main() {
 	r.GET("/api/health", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{
 			"status": "ok",
-			"message": "Backend Absensi & Pembayaran WiFi Berjalan",
+			"message": "Sistem Absensi & Pembayaran WiFi Berjalan",
 		})
 	})
 

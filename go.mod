@@ -1,4 +1,4 @@
-module backend-wifi
+module system-wifi
 
 go 1.25.5
 

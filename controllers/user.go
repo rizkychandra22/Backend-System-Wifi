@@ -1,8 +1,8 @@
 package controllers
 
 import (
-	"backend-wifi/models"
-	"backend-wifi/services"
+	"system-wifi/models"
+	"system-wifi/services"
 	"net/http"
 
 	"github.com/gin-gonic/gin"

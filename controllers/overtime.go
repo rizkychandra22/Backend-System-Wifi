@@ -1,10 +1,10 @@
 package controllers
 
 import (
-	"backend-wifi/config"
-	"backend-wifi/models"
-	"backend-wifi/services"
-	"backend-wifi/utils"
+	"system-wifi/config"
+	"system-wifi/models"
+	"system-wifi/services"
+	"system-wifi/utils"
 	"net/http"
 	"time"
 

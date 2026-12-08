@@ -1,9 +1,9 @@
 package services
 
 import (
-	"backend-wifi/config"
-	"backend-wifi/models"
-	"backend-wifi/utils"
+	"system-wifi/config"
+	"system-wifi/models"
+	"system-wifi/utils"
 	"errors"
 	"net/http"
 	"regexp"

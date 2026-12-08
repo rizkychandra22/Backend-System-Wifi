@@ -1,8 +1,8 @@
 package routes
 
 import (
-	"backend-wifi/controllers"
-	"backend-wifi/middlewares"
+	"system-wifi/controllers"
+	"system-wifi/middlewares"
 
 	"github.com/gin-gonic/gin"
 )
