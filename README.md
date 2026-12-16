@@ -1,6 +1,6 @@
 # Sistem WiFi & Presensi — Backend Go
 
-REST API Go (Gin/GORM) untuk PostgreSQL. Jalankan dari terminal: gunakan Air untuk development dengan auto-reload dan binary `app-main.exe` untuk production.
+REST API Go (Gin/GORM) untuk PostgreSQL. Gunakan Air untuk development dengan auto-reload. Untuk production Linux, build dan jalankan binary `app-main` langsung dari terminal; Docker tidak diperlukan.
 
 ## Persiapan
 
@@ -61,61 +61,61 @@ Untuk menjalankan tanpa auto-reload:
 go run .
 ```
 
-## Build dan menjalankan binary
+## Build dan menjalankan binary lokal
 
-Build untuk sistem operasi komputer saat ini:
+Di Windows, build binary lokal dengan nama `app-main.exe`:
 
 ```sh
 go build -trimpath -ldflags="-s -w" -o app-main.exe .
 ```
 
-Windows PowerShell:
+Jalankan dari PowerShell:
 
 ```powershell
 .\app-main.exe
 ```
 
-Linux/macOS:
+Di Linux/macOS, gunakan nama tanpa ekstensi:
 
 ```sh
-chmod +x app-main.exe
-./app-main.exe
+go build -trimpath -ldflags="-s -w" -o app-main .
+chmod +x app-main
+./app-main
 ```
-
-Nama output tetap `app-main.exe` di semua platform. Ekstensi `.exe` tidak menentukan format binary; target build harus sesuai sistem operasi dan arsitektur server.
 
 ## Build Linux dari Windows
 
-Untuk server Linux x86_64 (`uname -m` menghasilkan `x86_64`), jalankan di PowerShell:
+Binary Windows (`.exe`) tidak dapat dijalankan langsung di server Linux. Untuk server Linux x86_64 (`uname -m` menghasilkan `x86_64`), jalankan perintah berikut di PowerShell dari root `Golang-Backend`:
 
 ```powershell
-$previousGoos = $env:GOOS
-$previousGoarch = $env:GOARCH
-$previousCgo = $env:CGO_ENABLED
+$previousGoos = [Environment]::GetEnvironmentVariable("GOOS", "Process")
+$previousGoarch = [Environment]::GetEnvironmentVariable("GOARCH", "Process")
+$previousCgo = [Environment]::GetEnvironmentVariable("CGO_ENABLED", "Process")
 try {
     $env:GOOS = "linux"
     $env:GOARCH = "amd64"
     $env:CGO_ENABLED = "0"
-    go build -trimpath -ldflags="-s -w" -o tmp/linux-amd64/app-main.exe .
+    New-Item -ItemType Directory -Force tmp/linux-amd64 | Out-Null
+    go build -trimpath -ldflags="-s -w" -o tmp/linux-amd64/app-main .
     if ($LASTEXITCODE -ne 0) { throw "Build Linux gagal" }
 } finally {
-    $env:GOOS = $previousGoos
-    $env:GOARCH = $previousGoarch
-    $env:CGO_ENABLED = $previousCgo
+    [Environment]::SetEnvironmentVariable("GOOS", $previousGoos, "Process")
+    [Environment]::SetEnvironmentVariable("GOARCH", $previousGoarch, "Process")
+    [Environment]::SetEnvironmentVariable("CGO_ENABLED", $previousCgo, "Process")
 }
 ```
 
-Untuk server ARM64 (`aarch64`), gunakan `GOARCH=arm64` dan folder output `tmp/linux-arm64/`. Pengaturan environment dipulihkan setelah build agar Air di Windows tetap membangun binary Windows.
+Hasil build ada di `tmp/linux-amd64/app-main`. Untuk server ARM64 (`uname -m` menghasilkan `aarch64`), ganti `GOARCH` menjadi `arm64` dan folder output menjadi `tmp/linux-arm64`. Variabel build dipulihkan setelah proses selesai, jadi Air di terminal Windows tetap membangun binary Windows.
 
 ## Production melalui terminal
 
-Build di komputer lokal atau CI, lalu upload binary yang sesuai ke server. Server hanya membutuhkan binary, konfigurasi `.env`, folder `storage`, akses PostgreSQL, serta sertifikat CA sistem jika menggunakan koneksi TLS. Go compiler dan Air tidak diperlukan di server untuk menjalankan binary.
+Build di komputer lokal atau CI, lalu upload binary Linux hasil build ke `/www/server/go_project` di server. Server hanya membutuhkan binary, konfigurasi `.env`, folder `storage`, akses PostgreSQL, serta sertifikat CA sistem jika menggunakan koneksi TLS. Go compiler dan Air tidak diperlukan di server untuk menjalankan binary.
 
 Contoh isi direktori aplikasi:
 
 ```text
-api-wifi/
-├── app-main.exe
+go_project/
+├── app-main
 ├── .env
 └── storage/
     ├── app/
@@ -124,12 +124,12 @@ api-wifi/
     └── logs/
 ```
 
-Gunakan `GIN_MODE=release` di `.env` production. Jalankan dari direktori aplikasi agar `.env` dan path storage ditemukan. Pastikan user aplikasi memiliki izin menulis ke storage.
+Gunakan `GIN_MODE=release` di `.env` production dan pastikan `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE`, serta `DB_SSLMODE` sesuai database server. Jalankan dari direktori aplikasi agar `.env` dan path storage ditemukan. Pastikan user aplikasi dapat membaca `.env` dan memiliki izin menulis ke `storage`. Jangan unggah `.env` ke folder publik website.
 
 ```sh
-cd /www/wwwroot/api-wifi
-chmod +x app-main.exe
-./app-main.exe
+cd /www/server/go_project
+chmod +x app-main
+./app-main
 ```
 
 Proses berjalan di foreground. Gunakan sesi terminal persisten seperti `tmux` bila aplikasi perlu tetap berjalan setelah SSH terputus. Jalankan satu instance agar scheduler presensi tidak dieksekusi ganda. Hentikan dengan `Ctrl+C` sebelum mengganti binary; pertahankan `.env` dan `storage` setiap deployment.
