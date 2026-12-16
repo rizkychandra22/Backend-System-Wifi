@@ -1,8 +1,9 @@
 package config
 
 import (
-	"fmt"
 	"log"
+	"net"
+	"net/url"
 	"os"
 	"path/filepath"
 
@@ -28,13 +29,21 @@ func ConnectDatabase() *gorm.DB {
 	}
 
 	dsn := os.Getenv("DATABASE_URL")
-	log.Printf("Database target config: host=%s dbname=%s port=%s DATABASE_URL_set=%t", host, dbname, port, dsn != "")
 	if dsn == "" {
 		if host == "" || user == "" || dbname == "" || port == "" {
 			log.Fatal("Konfigurasi database tidak lengkap: pastikan .env backend dimuat atau environment database tersedia")
 		}
-		dsn = fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%s sslmode=%s TimeZone=Asia/Jakarta",
-			host, user, password, dbname, port, sslmode)
+
+		connectionURL := &url.URL{
+			Scheme: "postgres",
+			User:   url.UserPassword(user, password),
+			Host:   net.JoinHostPort(host, port),
+			Path:   "/" + dbname,
+		}
+		query := connectionURL.Query()
+		query.Set("sslmode", sslmode)
+		connectionURL.RawQuery = query.Encode()
+		dsn = connectionURL.String()
 	}
 
 	database, err := gorm.Open(postgres.New(postgres.Config{
@@ -49,6 +58,9 @@ func ConnectDatabase() *gorm.DB {
 	var connectedDatabase string
 	if err := database.Raw("SELECT current_database()").Scan(&connectedDatabase).Error; err != nil {
 		log.Fatal("Gagal membaca database PostgreSQL yang terhubung:", err)
+	}
+	if os.Getenv("DATABASE_URL") == "" && connectedDatabase != dbname {
+		log.Fatalf("Database yang terhubung tidak sesuai konfigurasi: diharapkan %s, terhubung ke %s", dbname, connectedDatabase)
 	}
 	log.Printf("Berhasil terkoneksi ke database PostgreSQL: %s", connectedDatabase)
 	DB = database
