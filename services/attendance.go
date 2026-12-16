@@ -1,13 +1,16 @@
 package services
 
 import (
-	"system-wifi/config"
-	"system-wifi/database/models"
-	"system-wifi/utils"
+	"errors"
 	"math"
 	"net/http"
 	"strings"
+	"system-wifi/config"
+	"system-wifi/database/models"
+	"system-wifi/utils"
 	"time"
+
+	"gorm.io/gorm"
 )
 
 var locWIB *time.Location
@@ -172,7 +175,7 @@ func RequestIzin(userID float64, notes string) (*models.Attendance, *utils.AppEr
 		if now.Before(time1200) {
 			return nil, utils.NewAppError(http.StatusForbidden, "Izin setengah hari (Halfday) hanya dapat diajukan setelah batas jam 12:00 siang.")
 		}
-		
+
 		existing.Status = models.StatusIzin
 		existing.ClockOut = &now
 		if existing.Notes == nil || *existing.Notes == "" {
@@ -234,6 +237,154 @@ func GetAllAttendance() ([]models.Attendance, *utils.AppError) {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mengambil data absen")
 	}
 	return records, nil
+}
+
+type CreateManualAttendanceInput struct {
+	UserID   uint                     `json:"user_id" binding:"required"`
+	Date     string                   `json:"date" binding:"required"`
+	ClockIn  *string                  `json:"clock_in"`
+	ClockOut *string                  `json:"clock_out"`
+	Grade    *string                  `json:"grade"`
+	Status   *models.AttendanceStatus `json:"status"`
+	Notes    *string                  `json:"notes"`
+}
+
+func CreateManualAttendance(input CreateManualAttendanceInput) (*models.Attendance, *utils.AppError) {
+	dateValue := strings.TrimSpace(input.Date)
+	attendanceDate, err := time.ParseInLocation("2006-01-02", dateValue, locWIB)
+	if err != nil || attendanceDate.Format("2006-01-02") != dateValue {
+		return nil, utils.NewAppError(http.StatusBadRequest, "Format tanggal tidak valid (gunakan YYYY-MM-DD)")
+	}
+
+	now := time.Now().In(locWIB)
+	if attendanceDate.After(time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, locWIB)) {
+		return nil, utils.NewAppError(http.StatusBadRequest, "Tanggal absensi manual tidak boleh di masa depan")
+	}
+
+	var employee models.User
+	if err := config.DB.Where("id = ? AND role = ?", input.UserID, models.RoleEmployee).First(&employee).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, utils.NewAppError(http.StatusNotFound, "Karyawan tidak ditemukan")
+		}
+		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal memeriksa data karyawan")
+	}
+
+	var existingCount int64
+	if err := config.DB.Model(&models.Attendance{}).
+		Where("user_id = ? AND date = ?", input.UserID, dateValue).
+		Count(&existingCount).Error; err != nil {
+		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal memeriksa data absensi")
+	}
+	if existingCount > 0 {
+		return nil, utils.NewAppError(http.StatusConflict, "Absensi karyawan pada tanggal tersebut sudah ada")
+	}
+
+	clockIn, appErr := parseManualAttendanceTime(input.ClockIn, attendanceDate)
+	if appErr != nil {
+		return nil, appErr
+	}
+	clockOut, appErr := parseManualAttendanceTime(input.ClockOut, attendanceDate)
+	if appErr != nil {
+		return nil, appErr
+	}
+	if clockOut != nil && clockIn == nil {
+		return nil, utils.NewAppError(http.StatusBadRequest, "Jam keluar tidak bisa diisi tanpa jam masuk")
+	}
+	if clockIn != nil && clockOut != nil && !clockOut.After(*clockIn) {
+		return nil, utils.NewAppError(http.StatusBadRequest, "Jam keluar harus setelah jam masuk")
+	}
+
+	status := models.StatusProses
+	if input.Status != nil && strings.TrimSpace(string(*input.Status)) != "" {
+		status = models.AttendanceStatus(strings.TrimSpace(string(*input.Status)))
+	} else if clockIn != nil && clockOut != nil {
+		status = models.StatusHadir
+	} else if clockIn == nil {
+		return nil, utils.NewAppError(http.StatusBadRequest, "Status wajib diisi jika jam masuk tidak tersedia")
+	}
+
+	switch status {
+	case models.StatusHadir:
+		if clockIn == nil || clockOut == nil {
+			return nil, utils.NewAppError(http.StatusBadRequest, "Status Hadir memerlukan jam masuk dan jam keluar")
+		}
+	case models.StatusProses:
+		if clockIn == nil || clockOut != nil {
+			return nil, utils.NewAppError(http.StatusBadRequest, "Status Proses memerlukan jam masuk tanpa jam keluar")
+		}
+	case models.StatusIzin:
+		// Izin dapat dicatat tanpa jam, atau sebagai izin setengah hari dengan jam.
+	default:
+		return nil, utils.NewAppError(http.StatusBadRequest, "Status absensi harus Hadir, Proses, atau Izin")
+	}
+
+	grade := ""
+	if clockIn != nil {
+		grade = attendanceGrade(*clockIn)
+	}
+	if input.Grade != nil && strings.TrimSpace(*input.Grade) != "" {
+		grade = strings.TrimSpace(*input.Grade)
+	}
+
+	attendance := models.Attendance{
+		UserID:   &input.UserID,
+		Date:     dateValue,
+		ClockIn:  clockIn,
+		ClockOut: clockOut,
+		Grade:    grade,
+		Status:   status,
+		Notes:    input.Notes,
+	}
+	if err := config.DB.Create(&attendance).Error; err != nil {
+		errLower := strings.ToLower(err.Error())
+		if strings.Contains(errLower, "duplicate") || strings.Contains(errLower, "unique") {
+			return nil, utils.NewAppError(http.StatusConflict, "Absensi karyawan pada tanggal tersebut sudah ada")
+		}
+		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mencatat absensi manual")
+	}
+
+	attendance.User = employee
+	return &attendance, nil
+}
+
+func parseManualAttendanceTime(value *string, attendanceDate time.Time) (*time.Time, *utils.AppError) {
+	if value == nil || strings.TrimSpace(*value) == "" {
+		return nil, nil
+	}
+
+	clockValue := strings.TrimSpace(*value)
+	var parsed time.Time
+	var err error
+	for _, layout := range []string{"15:04", "15:04:05"} {
+		parsed, err = time.ParseInLocation(layout, clockValue, locWIB)
+		if err == nil {
+			value := time.Date(attendanceDate.Year(), attendanceDate.Month(), attendanceDate.Day(), parsed.Hour(), parsed.Minute(), parsed.Second(), 0, locWIB)
+			if value.After(time.Now().In(locWIB)) {
+				return nil, utils.NewAppError(http.StatusBadRequest, "Jam absensi tidak boleh di masa depan")
+			}
+			return &value, nil
+		}
+	}
+
+	return nil, utils.NewAppError(http.StatusBadRequest, "Format jam tidak valid (gunakan HH:mm atau HH:mm:ss)")
+}
+
+func attendanceGrade(clockIn time.Time) string {
+	clockIn = clockIn.In(locWIB)
+	time750 := time.Date(clockIn.Year(), clockIn.Month(), clockIn.Day(), 7, 50, 0, 0, locWIB)
+	time800 := time.Date(clockIn.Year(), clockIn.Month(), clockIn.Day(), 8, 0, 0, 0, locWIB)
+	time810 := time.Date(clockIn.Year(), clockIn.Month(), clockIn.Day(), 8, 10, 0, 0, locWIB)
+
+	if clockIn.Before(time750) || clockIn.Equal(time750) {
+		return "Disiplin"
+	}
+	if (clockIn.After(time750) && clockIn.Before(time800)) || clockIn.Equal(time800) {
+		return "Tepat Waktu"
+	}
+	if (clockIn.After(time800) && clockIn.Before(time810)) || clockIn.Equal(time810) {
+		return "Toleransi Terlambat"
+	}
+	return "Terlambat"
 }
 
 type UpdateAttendanceInput struct {

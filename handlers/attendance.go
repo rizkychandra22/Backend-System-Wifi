@@ -1,8 +1,8 @@
 package handlers
 
 import (
-	"system-wifi/services"
 	"net/http"
+	"system-wifi/services"
 
 	"github.com/gin-gonic/gin"
 )
@@ -136,6 +136,26 @@ func GetAllAttendance(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"data": records})
+}
+
+// CreateManualAttendance handler for admin
+func CreateManualAttendance(c *gin.Context) {
+	var input services.CreateManualAttendanceInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Format data tidak valid"})
+		return
+	}
+
+	attendance, appErr := services.CreateManualAttendance(input)
+	if appErr != nil {
+		c.JSON(appErr.StatusCode, gin.H{"error": appErr.Message})
+		return
+	}
+
+	c.JSON(http.StatusCreated, gin.H{
+		"message": "Absensi manual berhasil dicatat",
+		"data":    attendance,
+	})
 }
 
 // UpdateAttendance handler for admin

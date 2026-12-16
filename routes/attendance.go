@@ -26,6 +26,7 @@ func SetupAttendanceRoutes(r *gin.Engine) {
 	adminRoutes.Use(middlewares.RequireRole("admin"))
 	{
 		adminRoutes.GET("/", handlers.GetAllAttendance)
+		adminRoutes.POST("/manual", handlers.CreateManualAttendance)
 		adminRoutes.PUT("/:id", handlers.UpdateAttendance)
 	}
 }
