@@ -1,7 +1,7 @@
 package controllers
 
 import (
-	"system-wifi/models"
+	"system-wifi/database/models"
 	"system-wifi/services"
 	"net/http"
 

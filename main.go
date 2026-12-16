@@ -3,8 +3,8 @@ package main
 import (
 	"system-wifi/config"
 	"system-wifi/helpers"
-	"system-wifi/models"
-	"system-wifi/models/seeder"
+	"system-wifi/database/models"
+	"system-wifi/database/seeder"
 	"system-wifi/routes"
 	"log"
 	"net/http"

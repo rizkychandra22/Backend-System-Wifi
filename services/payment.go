@@ -2,7 +2,7 @@ package services
 
 import (
 	"system-wifi/config"
-	"system-wifi/models"
+	"system-wifi/database/models"
 	"system-wifi/utils"
 	"crypto/rand"
 	"fmt"

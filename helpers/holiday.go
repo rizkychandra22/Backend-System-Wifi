@@ -2,7 +2,7 @@ package helpers
 
 import (
 	"system-wifi/config"
-	"system-wifi/models"
+	"system-wifi/database/models"
 	"log"
 	"time"
 )
