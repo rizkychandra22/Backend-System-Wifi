@@ -2,7 +2,7 @@ package routes
 
 import (
 	"system-wifi/middlewares"
-	"system-wifi/controllers"
+	"system-wifi/handlers"
 "github.com/gin-gonic/gin"
 )
 
@@ -10,11 +10,11 @@ func SetupUserRoutes(r *gin.Engine) {
 	userRoutes := r.Group("/api/users")
 	userRoutes.Use(middlewares.RequireAuth)
 	{
-		userRoutes.POST("", middlewares.RequireRole("admin", "employee"), controllers.CreateUser)
-		userRoutes.GET("", middlewares.RequireRole("admin", "employee"), controllers.GetUsers)
-		userRoutes.GET("/:id", middlewares.RequireRole("admin", "employee"), controllers.GetUserByID)
-		userRoutes.PUT("/:id", middlewares.RequireRole("admin", "employee"), controllers.UpdateUser)
-		userRoutes.DELETE("/:id", middlewares.RequireRole("admin"), controllers.DeleteUser)
-		userRoutes.PUT("/:id/reset-ip", middlewares.RequireRole("admin"), controllers.ResetUserIP)
+		userRoutes.POST("", middlewares.RequireRole("admin", "employee"), handlers.CreateUser)
+		userRoutes.GET("", middlewares.RequireRole("admin", "employee"), handlers.GetUsers)
+		userRoutes.GET("/:id", middlewares.RequireRole("admin", "employee"), handlers.GetUserByID)
+		userRoutes.PUT("/:id", middlewares.RequireRole("admin", "employee"), handlers.UpdateUser)
+		userRoutes.DELETE("/:id", middlewares.RequireRole("admin"), handlers.DeleteUser)
+		userRoutes.PUT("/:id/reset-ip", middlewares.RequireRole("admin"), handlers.ResetUserIP)
 	}
 }

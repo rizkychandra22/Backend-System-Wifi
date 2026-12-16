@@ -1,14 +1,14 @@
 package routes
 
 import (
-	"system-wifi/controllers"
+	"system-wifi/handlers"
 	"system-wifi/middlewares"
 	"github.com/gin-gonic/gin"
 )
 
 func SetupWifiPackageRoutes(r *gin.Engine) {
 	// Public GET route
-	r.GET("/api/admin/wifi-packages", controllers.GetWifiPackages)
+	r.GET("/api/admin/wifi-packages", handlers.GetWifiPackages)
 
 	// Protected write routes
 	wsRoutes := r.Group("/api/admin/wifi-packages")
@@ -17,9 +17,9 @@ func SetupWifiPackageRoutes(r *gin.Engine) {
 		adminRoutes := wsRoutes.Group("")
 		adminRoutes.Use(middlewares.RequireRole("admin"))
 		{
-			adminRoutes.POST("", controllers.CreateWifiPackage)
-			adminRoutes.PUT("/:id", controllers.UpdateWifiPackage)
-			adminRoutes.DELETE("/:id", controllers.DeleteWifiPackage)
+			adminRoutes.POST("", handlers.CreateWifiPackage)
+			adminRoutes.PUT("/:id", handlers.UpdateWifiPackage)
+			adminRoutes.DELETE("/:id", handlers.DeleteWifiPackage)
 		}
 	}
 }

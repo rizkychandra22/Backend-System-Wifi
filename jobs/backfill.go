@@ -1,9 +1,9 @@
-package helpers
+package jobs
 
 import (
-	"system-wifi/config"
-	"system-wifi/models"
 	"log"
+	"system-wifi/config"
+	"system-wifi/database/models"
 )
 
 func BackfillRegisteredBy() {
@@ -16,7 +16,7 @@ func BackfillRegisteredBy() {
 	result := config.DB.Model(&models.User{}).
 		Where("role = ? AND registered_by_id IS NULL", models.RoleCustomer).
 		Update("registered_by_id", admin.ID)
-	
+
 	if result.Error != nil {
 		log.Println("Error backfilling registered_by_id:", result.Error)
 	} else if result.RowsAffected > 0 {

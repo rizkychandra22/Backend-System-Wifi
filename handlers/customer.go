@@ -1,7 +1,7 @@
-package controllers
+package handlers
 
 import (
-	"system-wifi/models"
+	"system-wifi/database/models"
 	"system-wifi/services"
 	"fmt"
 	"net/http"

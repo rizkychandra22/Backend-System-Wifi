@@ -1,14 +1,13 @@
 package main
 
 import (
-	"system-wifi/config"
-	"system-wifi/helpers"
-	"system-wifi/models"
-	"system-wifi/models/seeder"
-	"system-wifi/routes"
 	"log"
 	"net/http"
 	"os"
+	"system-wifi/config"
+	"system-wifi/database/models"
+	"system-wifi/jobs"
+	"system-wifi/routes"
 	"time"
 	_ "time/tzdata"
 
@@ -21,16 +20,16 @@ func main() {
 	db := config.ConnectDatabase()
 
 	// Bersihkan duplikasi absensi lama jika ada sebelum membuat unique index
-	cleanDuplicateAttendances := `
-		DELETE FROM attendances a
-		USING attendances b
-		WHERE a.id > b.id
-		  AND a.user_id = b.user_id
-		  AND a.date = b.date;
-	`
-	if err := db.Exec(cleanDuplicateAttendances).Error; err != nil {
-		log.Printf("Catatan: Pembersihan awal absensi (bisa dilewati jika tabel baru): %v", err)
-	}
+	// cleanDuplicateAttendances := `
+	// 	DELETE FROM attendances a
+	// 	USING attendances b
+	// 	WHERE a.id > b.id
+	// 	  AND a.user_id = b.user_id
+	// 	  AND a.date = b.date;
+	// `
+	// if err := db.Exec(cleanDuplicateAttendances).Error; err != nil {
+	// 	log.Printf("Catatan: Pembersihan awal absensi (bisa dilewati jika tabel baru): %v", err)
+	// }
 
 	// Auto Migrate Schema
 	if err := db.AutoMigrate(
@@ -47,8 +46,9 @@ func main() {
 	}
 	log.Println("Migrasi database berhasil")
 
-	seeder.SeedAdminUser(db)
-	helpers.BackfillRegisteredBy()
+	// Seeder admin default dinonaktifkan agar akun admin tidak dibuat otomatis saat backend berjalan.
+	// seeder.SeedAdminUser(db)
+	jobs.BackfillRegisteredBy()
 
 	// Bebaskan device_id untuk role selain employee (customer dan admin)
 	db.Model(&models.User{}).Where("role != ?", models.RoleEmployee).Update("device_id", nil)
@@ -76,13 +76,13 @@ func main() {
 	c := cron.New(cron.WithLocation(locWIB))
 
 	// Holiday check and auto checkout
-	c.AddFunc("1 12 * * *", helpers.CheckAutoHoliday)
-	c.AddFunc("1 17 * * *", helpers.AutoCheckout)
+	c.AddFunc("1 12 * * *", jobs.CheckAutoHoliday)
+	c.AddFunc("1 17 * * *", jobs.AutoCheckout)
 
 	c.Start()
 	r.GET("/api/health", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{
-			"status": "ok",
+			"status":  "ok",
 			"message": "Sistem Absensi & Pembayaran WiFi Berjalan",
 		})
 	})

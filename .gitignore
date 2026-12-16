@@ -15,8 +15,8 @@
 # vendor/
 
 # Environment files
+*.sql
 .env
 .env.*
-.air.toml
 tmp/
 vendor/

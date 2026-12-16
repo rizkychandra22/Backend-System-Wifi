@@ -1,7 +1,7 @@
 package routes
 
 import (
-	"system-wifi/controllers"
+	"system-wifi/handlers"
 	"system-wifi/middlewares"
 	"github.com/gin-gonic/gin"
 )
@@ -10,6 +10,6 @@ func SetupCustomerRoutes(r *gin.Engine) {
 	customerRoutes := r.Group("/api/customers")
 	customerRoutes.Use(middlewares.RequireAuth)
 	{
-		customerRoutes.GET("/:id/subscription", controllers.GetCustomerSubscription)
+		customerRoutes.GET("/:id/subscription", handlers.GetCustomerSubscription)
 	}
 }

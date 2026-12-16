@@ -1,7 +1,7 @@
 package routes
 
 import (
-	"system-wifi/controllers"
+	"system-wifi/handlers"
 	"system-wifi/middlewares"
 	"github.com/gin-gonic/gin"
 )
@@ -11,12 +11,12 @@ func SetupPaymentRoutes(r *gin.Engine) {
 	paymentRoutes.Use(middlewares.RequireAuth)
 	{
 		// Admin & Employee CRUD (Delete is Admin only)
-		paymentRoutes.GET("/invoice", middlewares.RequireRole("admin", "employee"), controllers.GetAllPayments)
-		paymentRoutes.POST("/invoice", middlewares.RequireRole("admin", "employee"), controllers.CreatePayment)
-		paymentRoutes.PUT("/invoice/:id", middlewares.RequireRole("admin", "employee"), controllers.UpdatePayment)
-		paymentRoutes.DELETE("/invoice/:id", middlewares.RequireRole("admin"), controllers.DeletePayment)
+		paymentRoutes.GET("/invoice", middlewares.RequireRole("admin", "employee"), handlers.GetAllPayments)
+		paymentRoutes.POST("/invoice", middlewares.RequireRole("admin", "employee"), handlers.CreatePayment)
+		paymentRoutes.PUT("/invoice/:id", middlewares.RequireRole("admin", "employee"), handlers.UpdatePayment)
+		paymentRoutes.DELETE("/invoice/:id", middlewares.RequireRole("admin"), handlers.DeletePayment)
 		
 		// History & PDF (Admin & Employee? Actually Customer & Admin)
-		paymentRoutes.GET("/history/:customer_id", controllers.GetCustomerPayments)
+		paymentRoutes.GET("/history/:customer_id", handlers.GetCustomerPayments)
 	}
 }
