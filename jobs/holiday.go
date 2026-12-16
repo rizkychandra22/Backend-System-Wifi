@@ -1,16 +1,16 @@
-package helpers
+package jobs
 
 import (
+	"log"
 	"system-wifi/config"
 	"system-wifi/database/models"
-	"log"
 	"time"
 )
 
 func CheckAutoHoliday() {
 	locWIB, _ := time.LoadLocation("Asia/Jakarta")
 	dateStr := time.Now().In(locWIB).Format("2006-01-02")
-	
+
 	var count int64
 	config.DB.Model(&models.Attendance{}).Where("date = ? AND status != ?", dateStr, models.StatusLibur).Count(&count)
 	if count == 0 {

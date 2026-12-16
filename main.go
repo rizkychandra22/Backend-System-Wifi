@@ -1,14 +1,14 @@
 package main
 
 import (
-	"system-wifi/config"
-	"system-wifi/helpers"
-	"system-wifi/database/models"
-	"system-wifi/database/seeder"
-	"system-wifi/routes"
 	"log"
 	"net/http"
 	"os"
+	"system-wifi/config"
+	"system-wifi/database/models"
+	"system-wifi/database/seeder"
+	"system-wifi/jobs"
+	"system-wifi/routes"
 	"time"
 	_ "time/tzdata"
 
@@ -48,7 +48,7 @@ func main() {
 	log.Println("Migrasi database berhasil")
 
 	seeder.SeedAdminUser(db)
-	helpers.BackfillRegisteredBy()
+	jobs.BackfillRegisteredBy()
 
 	// Bebaskan device_id untuk role selain employee (customer dan admin)
 	db.Model(&models.User{}).Where("role != ?", models.RoleEmployee).Update("device_id", nil)
@@ -76,13 +76,13 @@ func main() {
 	c := cron.New(cron.WithLocation(locWIB))
 
 	// Holiday check and auto checkout
-	c.AddFunc("1 12 * * *", helpers.CheckAutoHoliday)
-	c.AddFunc("1 17 * * *", helpers.AutoCheckout)
+	c.AddFunc("1 12 * * *", jobs.CheckAutoHoliday)
+	c.AddFunc("1 17 * * *", jobs.AutoCheckout)
 
 	c.Start()
 	r.GET("/api/health", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{
-			"status": "ok",
+			"status":  "ok",
 			"message": "Sistem Absensi & Pembayaran WiFi Berjalan",
 		})
 	})
