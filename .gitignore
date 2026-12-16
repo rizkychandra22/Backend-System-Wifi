@@ -18,6 +18,5 @@
 *.sql
 .env
 .env.*
-.air.toml
 tmp/
 vendor/
