@@ -6,7 +6,6 @@ import (
 	"os"
 	"system-wifi/config"
 	"system-wifi/database/models"
-	"system-wifi/database/seeder"
 	"system-wifi/jobs"
 	"system-wifi/routes"
 	"time"
@@ -47,7 +46,8 @@ func main() {
 	}
 	log.Println("Migrasi database berhasil")
 
-	seeder.SeedAdminUser(db)
+	// Seeder admin default dinonaktifkan agar akun admin tidak dibuat otomatis saat backend berjalan.
+	// seeder.SeedAdminUser(db)
 	jobs.BackfillRegisteredBy()
 
 	// Bebaskan device_id untuk role selain employee (customer dan admin)

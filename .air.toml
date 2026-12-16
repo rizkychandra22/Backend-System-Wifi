@@ -1,6 +1,6 @@
 #:schema https://json.schemastore.org/any.json
 
-env_files = []
+env_files = [".env"]
 root = "."
 testdata_dir = "testdata"
 tmp_dir = "tmp"
@@ -8,7 +8,7 @@ tmp_dir = "tmp"
 [build]
   args_bin = []
   bin = "./tmp/app-main.exe"
-  cmd = "go build -o ./tmp/app-main.exe ."
+  cmd = "go build -buildvcs=false -o ./tmp/app-main.exe ."
   delay = 1000
   entrypoint = ["./tmp/app-main.exe"]
   exclude_dir = [".git", "assets", "tmp", "vendor", "testdata", "storage", "uploads"]
@@ -35,7 +35,7 @@ tmp_dir = "tmp"
   [build.windows]
     args_bin = []
     bin = "tmp\\app-main.exe"
-    cmd = "go build -o ./tmp/app-main.exe ."
+    cmd = "go build -buildvcs=false -o ./tmp/app-main.exe ."
     entrypoint = ["tmp\\app-main.exe"]
     full_bin = ".\\tmp\\app-main.exe"
     post_cmd = []
