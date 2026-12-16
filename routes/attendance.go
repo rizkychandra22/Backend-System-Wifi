@@ -1,7 +1,7 @@
 package routes
 
 import (
-	"system-wifi/controllers"
+	"system-wifi/handlers"
 	"system-wifi/middlewares"
 
 	"github.com/gin-gonic/gin"
@@ -13,11 +13,11 @@ func SetupAttendanceRoutes(r *gin.Engine) {
 	employeeRoutes.Use(middlewares.RequireAuth)
 	employeeRoutes.Use(middlewares.RequireRole("employee"))
 	{
-		employeeRoutes.POST("/clock-in", controllers.ClockIn)
-		employeeRoutes.POST("/clock-out", controllers.ClockOut)
-		employeeRoutes.POST("/izin", controllers.RequestIzin)
-		employeeRoutes.GET("/today", controllers.GetTodayAttendance)
-		employeeRoutes.GET("/history", controllers.GetAttendanceHistory)
+		employeeRoutes.POST("/clock-in", handlers.ClockIn)
+		employeeRoutes.POST("/clock-out", handlers.ClockOut)
+		employeeRoutes.POST("/izin", handlers.RequestIzin)
+		employeeRoutes.GET("/today", handlers.GetTodayAttendance)
+		employeeRoutes.GET("/history", handlers.GetAttendanceHistory)
 	}
 
 	// Admin Routes
@@ -25,7 +25,7 @@ func SetupAttendanceRoutes(r *gin.Engine) {
 	adminRoutes.Use(middlewares.RequireAuth)
 	adminRoutes.Use(middlewares.RequireRole("admin"))
 	{
-		adminRoutes.GET("/", controllers.GetAllAttendance)
-		adminRoutes.PUT("/:id", controllers.UpdateAttendance)
+		adminRoutes.GET("/", handlers.GetAllAttendance)
+		adminRoutes.PUT("/:id", handlers.UpdateAttendance)
 	}
 }

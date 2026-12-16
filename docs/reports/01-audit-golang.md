@@ -20,7 +20,7 @@ Cabang login pelanggan tidak meminta password atau faktor verifikasi lain. Caban
 
 ### 2. Tinggi — Karyawan dapat membaca seluruh pengguna lewat parameter dan endpoint detail
 
-**Lokasi:** [controllers/user.go](../../controllers/user.go#L44), [routes/user.go](../../routes/user.go#L10)
+**Lokasi:** [handlers/user.go](../../handlers/user.go#L44), [routes/user.go](../../routes/user.go#L10)
 
 Pada `GET /api/users`, parameter `all=true` menyebabkan filter `registered_by_id` tidak dipasang. Endpoint `GET /api/users/:id` juga mengambil pengguna berdasarkan ID tanpa mengecek apakah pelanggan tersebut didaftarkan oleh karyawan yang sedang login. Route mengizinkan role employee untuk keduanya.
 
@@ -40,7 +40,7 @@ Login menolak konfigurasi tanpa `JWT_SECRET`, tetapi middleware tetap memanggil 
 
 ### 4. Tinggi — Koordinat presensi tidak divalidasi dalam rentang geografis
 
-**Lokasi:** [controllers/attendance.go](../../controllers/attendance.go#L18), [services/attendance.go](../../services/attendance.go#L20)
+**Lokasi:** [handlers/attendance.go](../../handlers/attendance.go#L18), [services/attendance.go](../../services/attendance.go#L20)
 
 Input hanya diwajibkan berupa angka. Tidak ada validasi latitude `-90..90` dan longitude `-180..180`. Rumus Haversine berulang setiap 360 derajat, sehingga koordinat seperti longitude lokasi kantor ditambah 360 derajat dapat menghasilkan jarak yang sama dan lolos geofence.
 

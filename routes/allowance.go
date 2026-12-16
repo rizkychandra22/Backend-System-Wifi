@@ -1,7 +1,7 @@
 package routes
 
 import (
-	"system-wifi/controllers"
+	"system-wifi/handlers"
 	"system-wifi/middlewares"
 
 	"github.com/gin-gonic/gin"
@@ -11,10 +11,10 @@ func SetupAllowanceRoutes(r *gin.Engine) {
 	allowanceGroup := r.Group("/api/allowances")
 	allowanceGroup.Use(middlewares.RequireAuth)
 	{
-		allowanceGroup.POST("", controllers.CreateAllowance)
-		allowanceGroup.GET("", controllers.GetAllowances)
-		allowanceGroup.GET("/:id", controllers.GetAllowance)
-		allowanceGroup.PUT("/:id", controllers.UpdateAllowance)
-		allowanceGroup.DELETE("/:id", controllers.DeleteAllowance)
+		allowanceGroup.POST("", handlers.CreateAllowance)
+		allowanceGroup.GET("", handlers.GetAllowances)
+		allowanceGroup.GET("/:id", handlers.GetAllowance)
+		allowanceGroup.PUT("/:id", handlers.UpdateAllowance)
+		allowanceGroup.DELETE("/:id", handlers.DeleteAllowance)
 	}
 }
