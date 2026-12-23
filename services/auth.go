@@ -91,7 +91,17 @@ func Login(phone string, password *string, deviceID string) (map[string]interfac
 		}
 
 	case models.RoleCustomer:
-		// Pelanggan login cukup dengan nomor telepon dan tidak dikunci ke perangkat.
+		// Catat perangkat terakhir pelanggan, tetapi selalu izinkan pergantian perangkat.
+		deviceID = strings.TrimSpace(deviceID)
+		if deviceID == "" {
+			return nil, utils.NewAppError(http.StatusBadRequest, "ID perangkat diperlukan untuk login pelanggan")
+		}
+		if user.DeviceID == nil || strings.TrimSpace(*user.DeviceID) != deviceID {
+			user.DeviceID = &deviceID
+			if err := config.DB.Model(&user).Update("device_id", deviceID).Error; err != nil {
+				return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal memperbarui perangkat pelanggan")
+			}
+		}
 
 	default:
 		return nil, utils.NewAppError(http.StatusUnauthorized, "Kredensial login tidak valid")
