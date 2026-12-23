@@ -33,6 +33,32 @@ Unduh dependency:
 go mod download
 ```
 
+## Membuat model dan query database dengan GORM Gen
+
+Generator berada di file `gen.go` pada root project dan menggunakan PostgreSQL.
+Ia membaca schema database, lalu membuat snapshot model di
+`database/models/generated` serta query bertipe di `database/query`. Generator
+tidak mengubah schema database. Model hasil generate belum dipakai oleh runtime;
+bandingkan tipe khusus, JSON tag, relasi, dan perilaku migrasi sebelum mengganti
+model yang sekarang digunakan aplikasi.
+
+Secara default, DSN harus menunjuk ke PostgreSQL lokal (`localhost`, `127.0.0.1`,
+atau `::1`). Isi DSN pada terminal PowerShell, lalu jalankan dari root project:
+
+```powershell
+$env:GORM_GEN_DSN = "host=127.0.0.1 user=USER_LOKAL password=PASSWORD_LOKAL dbname=DATABASE_LOKAL port=5432 sslmode=disable"
+go run gen.go
+```
+
+Untuk memilih tabel tertentu:
+
+```powershell
+go run gen.go users subscriptions
+```
+
+Generator menolak database remote kecuali `GORM_GEN_ALLOW_REMOTE=true` diatur
+secara eksplisit. Pastikan target database benar sebelum mengizinkan akses remote.
+
 ## Development dengan Air
 
 Install [Air](https://github.com/air-verse/air) sekali jika belum tersedia:
