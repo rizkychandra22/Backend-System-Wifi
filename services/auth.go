@@ -13,10 +13,25 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 func Login(phone string, password *string, deviceID string) (map[string]interface{}, *utils.AppError) {
 	phone = strings.TrimSpace(phone)
+	deviceID = strings.TrimSpace(deviceID)
+	if deviceID == "" {
+		return nil, utils.NewAppError(http.StatusBadRequest, "ID perangkat diperlukan untuk login")
+	}
+
+	var deviceLockout models.DeviceLockout
+	if err := config.DB.Where("device_id = ?", deviceID).First(&deviceLockout).Error; err == nil {
+		if deviceLockout.LockedUntil.After(time.Now()) {
+			return nil, utils.NewAppError(http.StatusForbidden, "Perangkat ini diblokir selama 24 jam karena percobaan login admin dari perangkat karyawan atau pelanggan.")
+		}
+	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal memeriksa status perangkat login")
+	}
+
 	var user models.User
 	if err := config.DB.Where("phone = ?", phone).First(&user).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -27,6 +42,30 @@ func Login(phone string, password *string, deviceID string) (map[string]interfac
 
 	switch user.Role {
 	case models.RoleAdmin:
+		// Perangkat yang sudah tercatat sebagai perangkat karyawan/pelanggan tidak boleh mencoba login admin.
+		var registeredUser models.User
+		deviceOwnerErr := config.DB.
+			Select("id").
+			Where("device_id = ? AND role IN ?", deviceID, []models.Role{models.RoleEmployee, models.RoleCustomer}).
+			First(&registeredUser).Error
+		if deviceOwnerErr == nil {
+			now := time.Now()
+			lockout := models.DeviceLockout{
+				DeviceID:    deviceID,
+				LockedUntil: now.Add(24 * time.Hour),
+			}
+			if err := config.DB.Clauses(clause.OnConflict{
+				Columns:   []clause.Column{{Name: "device_id"}},
+				DoUpdates: clause.AssignmentColumns([]string{"locked_until", "updated_at"}),
+			}).Create(&lockout).Error; err != nil {
+				return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal memblokir perangkat login")
+			}
+			return nil, utils.NewAppError(http.StatusForbidden, "Perangkat ini diblokir selama 24 jam karena mencoba login ke akun admin.")
+		}
+		if !errors.Is(deviceOwnerErr, gorm.ErrRecordNotFound) {
+			return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal memeriksa kepemilikan perangkat")
+		}
+
 		// Cek status terkunci akun admin
 		if user.LockedUntil != nil && user.LockedUntil.After(time.Now()) {
 			return nil, utils.NewAppError(http.StatusForbidden, "Akun terkunci karena terlalu banyak percobaan salah. Coba lagi dalam 30 menit.")
