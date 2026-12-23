@@ -1,6 +1,6 @@
 # Rencana Pengembangan Pembayaran Tagihan Customer
 
-**Status:** Rencana, belum diimplementasikan  
+**Status:** Backend selesai diimplementasikan; frontend dan verifikasi alur masih menunggu
 **Branch backend:** `feature/customer-bill-payment`, dibuat dari `development`  
 **Branch frontend:** `feature/customer-bill-payment`, dibuat dari `development`
 
@@ -18,6 +18,8 @@ Keputusan yang telah dikonfirmasi:
 - Customer dapat memulai langganan sendiri saat belum memiliki langganan aktif, dengan memilih paket yang tersedia.
 - Customer dapat meminta berhenti langganan dari halaman langganan.
 - Langganan baru mencatat tanggal mulai. Tagihan pertama jatuh tempo satu bulan setelah tanggal mulai; siklus berikutnya mengikuti jatuh tempo langganan.
+- Penghentian berlaku segera dengan status `cancelled`; customer perlu memulai langganan baru untuk aktif kembali.
+- Pembatalan dan perubahan langganan ditolak selama ada pengajuan bukti berstatus `pending`, agar review tidak berlomba dengan perubahan paket/status.
 
 ## 2. Kondisi sekarang
 
@@ -98,7 +100,7 @@ Submission ditaruh pada tabel tersendiri supaya payment ledger hanya memuat pemb
 
 ## 7. Rancangan API
 
-Path berikut rancangan awal dan bisa diselaraskan dengan route yang sudah ada saat implementasi.
+Endpoint berikut sudah tersedia pada branch backend ini.
 
 ### Customer
 
@@ -111,9 +113,10 @@ Path berikut rancangan awal dan bisa diselaraskan dengan route yang sudah ada sa
 
 ### Admin/karyawan
 
-- Daftar payment mendukung melihat submission pending.
+- `GET /api/payments/submissions?status=pending|approved|rejected`: daftar pengajuan. Admin melihat semua; karyawan hanya melihat pengajuan customer yang didaftarkan oleh karyawan tersebut.
 - `GET /api/payments/submissions/:id/proof`: endpoint autentikasi untuk membaca bukti; customer hanya bukti miliknya, admin/karyawan untuk review.
 - `PATCH /api/payments/submissions/:id/review`: `approved` atau `rejected`; alasan wajib untuk rejected.
+- Karyawan hanya dapat melihat bukti dan memeriksa pengajuan customer yang didaftarkannya; admin dapat memeriksa semua.
 - Endpoint invoice manual tetap ada dan menerapkan satu payment per billing period.
 
 ## 8. Bukti pembayaran dan keamanan file
@@ -150,17 +153,22 @@ Pemeriksaan duplikasi periode dilakukan di seluruh jalur: upload customer, appro
 - Detail menampilkan bukti dari endpoint protected bersama data customer, paket, nilai, periode, dan metode.
 - Tambah approve serta reject dengan input alasan; perbarui badge/status dan daftar setelah review.
 
-## 11. Urutan implementasi
+## 11. Status implementasi
 
-1. Tambah model/migrasi submission, kolom payment, dan tanggal start/cancel subscription.
-2. Implementasikan start, read, dan cancel subscription self-service dengan ownership dari JWT.
-3. Buat validasi, penyimpanan privat, akses bukti, serta cleanup file.
-4. Buat endpoint current bill dan upload submission dengan customer ID dari JWT.
-5. Buat antrean serta endpoint approve/reject.
-6. Ubah create payment manual dan approval menjadi atomik dengan row lock; ganti lock 14 hari dengan batas periode.
-7. Bangun UI customer dan UI admin/karyawan serta update API client/types.
-8. Perbarui dokumentasi backup/deploy.
-9. Verifikasi alur, akses, transaksi, file, dan race conditions sebelum merge/deploy.
+Selesai pada backend:
+
+1. Menambahkan model submission, kolom periode dan referensi pada payment, serta timestamp mulai/batal subscription. Startup memakai `AutoMigrate` yang sudah ada.
+2. Menyediakan GET, start, dan cancel subscription sendiri dengan identitas customer dari JWT.
+3. Menyimpan bukti secara privat di `storage/payment-proofs`, membatasi isi ke JPEG/PNG/WebP/PDF maksimal 5 MB, dan menyajikannya hanya lewat endpoint terautentikasi.
+4. Menyediakan current bill dan upload pengajuan customer tanpa mempercayai nilai customer/paket/harga/periode dari client.
+5. Menyediakan antrean dan review approve/reject dengan reviewer, waktu, alasan, dan batas akses karyawan.
+6. Membuat input pembayaran petugas dan approval atomik dengan row lock; membatasi pembayaran satu kali per periode dan menghapus lock 14 hari.
+
+Belum selesai:
+
+1. UI customer dan UI admin/karyawan serta API client/types pada frontend.
+2. Dokumentasi operasional backup bukti pembayaran dan prosedur retensi.
+3. Verifikasi terarah untuk ownership, kalender tanggal 29/30/31, rollback database/file, persaingan request, dan alur end-to-end sebelum merge/deploy.
 
 ## 12. Skenario verifikasi
 
@@ -178,12 +186,14 @@ Pemeriksaan duplikasi periode dilakukan di seluruh jalur: upload customer, appro
 - Request upload/approval/manual payment bersamaan tidak menggandakan payment atau perpanjangan.
 - Kegagalan DB tidak meninggalkan state parsial atau file orphan.
 
-## 13. Asumsi untuk ditinjau sebelum implementasi
+## 13. Batasan dan keputusan implementasi
 
 - Periode tagihan diturunkan dari `Subscription.NextDueDate`; sistem belum memiliki konsep invoice bulanan terpisah.
 - Self-service customer memakai metode non-tunai; Cash tetap untuk petugas.
 - JPEG/PNG/WebP/PDF dan batas 5 MB merupakan default teknis awal.
 - Alur hanya membuat pengajuan untuk periode aktif, bukan periode bulan depan yang belum jatuh.
-- Rencana awal menganggap cancel mengubah status layanan segera. Perlu diputuskan sebelum implementasi apakah layanan berhenti saat dikonfirmasi atau tetap berjalan sampai `NextDueDate`.
-- Perlu diputuskan apakah cancel diblokir saat ada payment submission `pending` atau submission ditutup otomatis. Rekomendasi awal: tolak cancel sementara sampai pending direview agar approval dan cancellation tidak berlawanan.
+- Cancel mengubah status layanan segera; keputusan ini belum memiliki masa tenggang sampai `NextDueDate`.
+- Cancel dan perubahan langganan diblokir saat ada submission `pending`; admin/karyawan perlu menolak atau menyetujui pengajuan terlebih dahulu.
+- Package yang dipilih saat mulai langganan harus merupakan row paket yang masih tersedia di database. Model saat ini belum memiliki flag aktif/nonaktif paket.
+- Jalankan `go build ./...` sebagai pemeriksaan kompilasi; skenario bisnis dan race masih perlu diverifikasi sebelum merge/deploy.
 

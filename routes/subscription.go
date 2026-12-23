@@ -11,6 +11,14 @@ func SetupSubscriptionRoutes(r *gin.Engine) {
 	subRoutes := r.Group("/api/subscriptions")
 	subRoutes.Use(middlewares.RequireAuth)
 	{
+		customerRoutes := subRoutes.Group("/me")
+		customerRoutes.Use(middlewares.RequireRole("customer"))
+		{
+			customerRoutes.GET("", handlers.GetMySubscription)
+			customerRoutes.POST("", handlers.StartMySubscription)
+			customerRoutes.POST("/cancel", handlers.CancelMySubscription)
+		}
+
 		// Admin & Employee can manage subscriptions
 		subRoutes.GET("", middlewares.RequireRole("admin", "employee"), handlers.GetAllSubscriptions)
 		subRoutes.POST("", middlewares.RequireRole("admin", "employee"), handlers.CreateOrUpdateSubscription)

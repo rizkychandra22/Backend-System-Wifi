@@ -18,6 +18,8 @@ type Payment struct {
 	Status        string         `json:"status" gorm:"default:'paid'"`
 	PaymentMethod string         `json:"payment_method" gorm:"default:'Cash'"`
 	InvoiceNumber string         `json:"invoice_number"`
+	BillingPeriod *time.Time     `json:"billing_period,omitempty" gorm:"type:date;index"`
+	SubmissionID  *uint          `json:"submission_id,omitempty" gorm:"uniqueIndex"`
 	CreatedByID   *uint          `json:"created_by_id"`
 	CreatedBy     *User          `json:"created_by" gorm:"foreignKey:CreatedByID"`
 	CreatedAt     time.Time      `json:"created_at"`
