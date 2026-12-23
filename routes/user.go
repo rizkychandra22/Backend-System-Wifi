@@ -3,7 +3,7 @@ package routes
 import (
 	"system-wifi/middlewares"
 	"system-wifi/handlers"
-"github.com/gin-gonic/gin"
+	"github.com/gin-gonic/gin"
 )
 
 func SetupUserRoutes(r *gin.Engine) {
