@@ -1,54 +1,35 @@
 package services
 
 import (
+	"errors"
+	"net/http"
+	"os"
+	"strings"
 	"system-wifi/config"
 	"system-wifi/database/models"
 	"system-wifi/utils"
-	"net/http"
-	"os"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 	"golang.org/x/crypto/bcrypt"
+	"gorm.io/gorm"
 )
 
 func Login(phone string, password *string, deviceID string) (map[string]interface{}, *utils.AppError) {
-
-	// Cek apakah device_id sedang di-lockout
-	var lockout models.DeviceLockout
-	if err := config.DB.Where("device_id = ?", deviceID).First(&lockout).Error; err == nil {
-		if lockout.LockedUntil.After(time.Now()) {
-			return nil, utils.NewAppError(http.StatusForbidden, "Akses login dari perangkat Anda diblokir selama 24 jam.")
-		}
-	}
-
+	phone = strings.TrimSpace(phone)
 	var user models.User
 	if err := config.DB.Where("phone = ?", phone).First(&user).Error; err != nil {
-		return nil, utils.NewAppError(http.StatusUnauthorized, "Nomor telepon tidak terdaftar")
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, utils.NewAppError(http.StatusUnauthorized, "Nomor telepon tidak terdaftar")
+		}
+		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal memeriksa data login")
 	}
 
-	if user.Role == "admin" {
+	switch user.Role {
+	case models.RoleAdmin:
 		// Cek status terkunci akun admin
 		if user.LockedUntil != nil && user.LockedUntil.After(time.Now()) {
 			return nil, utils.NewAppError(http.StatusForbidden, "Akun terkunci karena terlalu banyak percobaan salah. Coba lagi dalam 30 menit.")
-		}
-
-		// Cek apakah deviceID ini pernah dipakai login oleh employee
-		var employeeCount int64
-		config.DB.Model(&models.User{}).Where("role = 'employee' AND device_id = ?", deviceID).Count(&employeeCount)
-		if employeeCount > 0 {
-			// Blokir device ini selama 24 jam
-			lockedUntil := time.Now().Add(24 * time.Hour)
-			if lockout.ID != 0 {
-				lockout.LockedUntil = lockedUntil
-				config.DB.Save(&lockout)
-			} else {
-				config.DB.Create(&models.DeviceLockout{
-					DeviceID:    deviceID,
-					LockedUntil: lockedUntil,
-				})
-			}
-			return nil, utils.NewAppError(http.StatusForbidden, "Perangkat ini telah diblokir selama 24 jam karena pelanggaran keamanan percobaan akses admin.")
 		}
 
 		// Cek Password kosong
@@ -63,30 +44,58 @@ func Login(phone string, password *string, deviceID string) (map[string]interfac
 				lockedTime := time.Now().Add(30 * time.Minute)
 				user.LockedUntil = &lockedTime
 				user.FailedLoginAttempts = 0
-				config.DB.Save(&user)
+				if err := config.DB.Save(&user).Error; err != nil {
+					return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal memperbarui status login admin")
+				}
 				return nil, utils.NewAppError(http.StatusForbidden, "Terlalu banyak percobaan salah. Akun terkunci selama 30 menit.")
 			}
-			config.DB.Save(&user)
+			if err := config.DB.Save(&user).Error; err != nil {
+				return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal memperbarui status login admin")
+			}
 			return nil, utils.NewAppError(http.StatusUnauthorized, "Password salah")
 		}
 
 		// Benar password
 		user.FailedLoginAttempts = 0
 		user.LockedUntil = nil
-		config.DB.Save(&user)
+		if err := config.DB.Save(&user).Error; err != nil {
+			return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal memperbarui status login admin")
+		}
 
-	} else if user.Role == "employee" {
+	case models.RoleEmployee:
 		// Device Lock Logic: Hanya untuk Karyawan (employee) guna menghindari kecurangan absen
-		if user.DeviceID == nil || *user.DeviceID == "" {
-			// First time login, save this DeviceID
+		deviceID = strings.TrimSpace(deviceID)
+		if deviceID == "" {
+			return nil, utils.NewAppError(http.StatusBadRequest, "ID perangkat diperlukan untuk login karyawan")
+		}
+		if user.DeviceID == nil || strings.TrimSpace(*user.DeviceID) == "" {
+			// Bind only if still unbound so simultaneous first logins cannot replace each other's device.
+			result := config.DB.Model(&models.User{}).
+				Where("id = ? AND (device_id IS NULL OR device_id = '')", user.ID).
+				Update("device_id", deviceID)
+			if result.Error != nil {
+				return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mengunci perangkat karyawan")
+			}
+			if result.RowsAffected == 0 {
+				if err := config.DB.First(&user, user.ID).Error; err != nil {
+					return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal memeriksa perangkat karyawan")
+				}
+				if user.DeviceID == nil || strings.TrimSpace(*user.DeviceID) != deviceID {
+					return nil, utils.NewAppError(http.StatusForbidden, "Akun karyawan ini sudah terdaftar di device lain. Silakan hubungi Admin.")
+				}
+			}
 			user.DeviceID = &deviceID
-			config.DB.Save(&user)
-		} else if *user.DeviceID != deviceID {
+		} else if strings.TrimSpace(*user.DeviceID) != deviceID {
 			// Device mismatch, block login
 			return nil, utils.NewAppError(http.StatusForbidden, "Akun karyawan ini sudah terdaftar di device lain. Silakan hubungi Admin.")
 		}
+
+	case models.RoleCustomer:
+		// Pelanggan login cukup dengan nomor telepon dan tidak dikunci ke perangkat.
+
+	default:
+		return nil, utils.NewAppError(http.StatusUnauthorized, "Kredensial login tidak valid")
 	}
-	// Note: Role 'customer' (pelanggan) dan 'admin' dibebaskan dari device lock sehingga fleksibel login dari berbagai perangkat
 
 	// Generate JWT Token
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{

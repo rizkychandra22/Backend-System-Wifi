@@ -1,8 +1,8 @@
 package handlers
 
 import (
-	"system-wifi/services"
 	"net/http"
+	"system-wifi/services"
 
 	"github.com/gin-gonic/gin"
 )
@@ -12,7 +12,7 @@ func Login(c *gin.Context) {
 	var input struct {
 		Phone    string  `json:"phone" binding:"required"`
 		Password *string `json:"password"`
-		DeviceID string  `json:"device_id" binding:"required"`
+		DeviceID string  `json:"device_id"`
 	}
 
 	if err := c.ShouldBindJSON(&input); err != nil {
