@@ -15,12 +15,17 @@ Keputusan yang telah dikonfirmasi:
 - Penolakan tidak mengubah jatuh tempo; customer dapat mengajukan ulang untuk periode yang sama.
 - Hanya satu pengajuan aktif untuk satu periode tagihan. Aturan lock 14 hari diganti dengan pembatasan per periode.
 - Customer, paket, nominal, dan periode ditentukan backend dari JWT dan langganan; client tidak boleh memilih atau mengubah nilai tersebut.
+- Customer dapat memulai langganan sendiri saat belum memiliki langganan aktif, dengan memilih paket yang tersedia.
+- Customer dapat meminta berhenti langganan dari halaman langganan.
+- Langganan baru mencatat tanggal mulai. Tagihan pertama jatuh tempo satu bulan setelah tanggal mulai; siklus berikutnya mengikuti jatuh tempo langganan.
 
 ## 2. Kondisi sekarang
 
 - Tabel `payments` mencatat pembayaran yang langsung dianggap `paid`, dibuat oleh admin/karyawan.
 - Customer hanya dapat melihat riwayat; belum ada pengajuan, bukti, atau proses review.
 - `CreatePayment` memeriksa lock 14 hari, menyimpan payment, lalu menyimpan `Subscription.NextDueDate` melalui dua operasi terpisah. Ini membuka risiko payment tersimpan tanpa perpanjangan dan race saat dua request bersamaan.
+- Customer hanya dapat membaca data langganan melalui endpoint yang menerima customer ID pada URL. Belum tersedia endpoint self-service untuk mulai atau berhenti langganan.
+- Model subscription memiliki `CreatedAt`, `BillingDay`, `NextDueDate`, dan status, tetapi belum menyimpan tanggal mulai atau waktu pembatalan secara eksplisit.
 - Folder `storage` tersedia tetapi backend belum mempunyai alur upload bukti atau akses file terautentikasi.
 
 ## 3. Definisi periode tagihan
@@ -37,6 +42,23 @@ Setelah payment disetujui atau dicatat langsung oleh petugas, `NextDueDate` maju
 4. Backend memastikan customer mempunyai langganan aktif, tipe/ukuran file sah, dan tidak ada payment lunas atau pengajuan pending pada periode tersebut.
 5. Backend menyimpan submission `pending` berikut customer, subscription, paket dan nilai snapshot, periode, metode, proof key, serta waktu upload.
 6. Selama pending customer tidak dapat membuat pengajuan lain untuk periode itu. Jika ditolak, customer boleh mengirim submission baru; riwayat lama tetap tersedia.
+
+### Customer memulai langganan
+
+1. Jika customer tidak memiliki subscription aktif, halaman langganan menampilkan pilihan paket dan tombol **Mulai Berlangganan**.
+2. Customer memilih `wifi_package_id`; backend mengambil customer dari JWT dan memvalidasi paket.
+3. Backend mencatat tanggal mulai dari waktu server zona `Asia/Jakarta`, menetapkan `BillingDay` dari tanggal mulai, lalu menghitung jatuh tempo pertama satu bulan setelah tanggal mulai.
+4. Customer tidak dapat menetapkan tanggal mulai, billing day, harga, status, atau jatuh tempo melalui payload.
+5. Bila tanggal mulai berada di hari yang tidak ada pada bulan berikutnya (misalnya tanggal 31), jatuh tempo memakai hari terakhir bulan berikutnya.
+6. Periode tagihan pertama adalah `NextDueDate`, yang selanjutnya dapat dibayar melalui alur upload bukti.
+7. Karena customer ID pada subscription bersifat unik, bila ada row lama berstatus cancelled, backend mengaktifkannya kembali dan mencatat tanggal mulai baru. Start baru ditolak jika sudah ada subscription aktif.
+
+### Customer berhenti langganan
+
+- Customer meminta berhenti dari subscription aktif miliknya. Backend mendapatkan customer ID dari JWT, mengunci row subscription, memvalidasi status aktif, lalu mencatat status `cancelled` serta `CancelledAt`.
+- Customer tidak dapat mengirim subscription ID milik customer lain atau membatalkan subscription yang bukan miliknya.
+- Customer tanpa subscription aktif tidak dapat membatalkan.
+- Saat status cancelled, backend tidak membuat periode tagihan baru dan customer tidak dapat mengirim bukti untuk periode baru.
 
 ## 5. Alur admin/karyawan
 
@@ -60,6 +82,13 @@ Setelah payment disetujui atau dicatat langsung oleh petugas, `NextDueDate` maju
 
 Submission ditaruh pada tabel tersendiri supaya payment ledger hanya memuat pembayaran final dan percobaan yang ditolak tetap tercatat. Payment yang dibuat dari approval memiliki referensi unik ke submission.
 
+### `subscriptions` (perubahan)
+
+- Tambahkan `started_at` dan nullable `cancelled_at` untuk mencatat tanggal mulai dan waktu pembatalan.
+- Start customer mengisi atau memperbarui row subscription dengan status active, paket, tanggal mulai, billing day, dan jatuh tempo.
+- Cancel mengubah hanya row milik customer yang active menjadi cancelled.
+- Row subscription dipertahankan karena `customer_id` unik; start ulang memakai row tersebut dan menetapkan tanggal mulai serta jatuh tempo baru.
+
 ### `payments` (perubahan kompatibel)
 
 - Tetap menjadi ledger/invoice pembayaran lunas untuk laporan dan riwayat.
@@ -76,6 +105,9 @@ Path berikut rancangan awal dan bisa diselaraskan dengan route yang sudah ada sa
 - `GET /api/payments/current-bill`: ambil tagihan sendiri berdasarkan JWT.
 - `POST /api/payments/current-bill/submissions`: multipart berisi `payment_method` dan `proof`; customer ID, harga, paket, due date, dan periode tidak boleh dikirim sebagai otoritas client.
 - Riwayat customer memuat payment final dan status pengajuan periode berjalan (atau endpoint submissions terpisah).
+- `POST /api/subscriptions/me`: mulai subscription sendiri; payload hanya memuat `wifi_package_id`.
+- `POST /api/subscriptions/me/cancel`: batalkan subscription aktif sendiri; customer ID diambil dari JWT.
+- `GET /api/subscriptions/me`: endpoint pembacaan subscription sendiri agar halaman customer tidak perlu mengirim ID di URL. Endpoint lama dapat tetap tersedia dengan pemeriksaan ownership.
 
 ### Admin/karyawan
 
@@ -108,6 +140,9 @@ Pemeriksaan duplikasi periode dilakukan di seluruh jalur: upload customer, appro
 - Form metode non-tunai, pilih/pratinjau file, indikator upload, error dan konfirmasi sukses.
 - Disable upload saat status pending atau sudah lunas; izinkan kirim ulang setelah reject.
 - Refresh data tagihan dan riwayat sesudah upload.
+- Di halaman langganan, tampilkan detail subscription aktif dan tombol **Berhenti Langganan** dengan konfirmasi. Jika tidak ada yang aktif, tampilkan pilihan paket dan tombol **Mulai Berlangganan**.
+- Setelah start, tampilkan tanggal mulai, paket, billing day, dan jatuh tempo pertama satu bulan kemudian.
+- Setelah cancel, muat ulang subscription dan tagihan agar UI mengikuti status baru.
 
 ### Admin/karyawan
 
@@ -117,18 +152,23 @@ Pemeriksaan duplikasi periode dilakukan di seluruh jalur: upload customer, appro
 
 ## 11. Urutan implementasi
 
-1. Tambah model/migrasi submission dan kolom kompatibel di payment.
-2. Buat validasi, penyimpanan privat, akses bukti, serta cleanup file.
-3. Buat endpoint current bill dan upload submission dengan customer ID dari JWT.
-4. Buat antrean serta endpoint approve/reject.
-5. Ubah create payment manual dan approval menjadi atomik dengan row lock; ganti lock 14 hari dengan batas periode.
-6. Bangun UI customer dan UI admin/karyawan serta update API client/types.
-7. Perbarui dokumentasi backup/deploy.
-8. Verifikasi alur, akses, transaksi, file, dan race conditions sebelum merge/deploy.
+1. Tambah model/migrasi submission, kolom payment, dan tanggal start/cancel subscription.
+2. Implementasikan start, read, dan cancel subscription self-service dengan ownership dari JWT.
+3. Buat validasi, penyimpanan privat, akses bukti, serta cleanup file.
+4. Buat endpoint current bill dan upload submission dengan customer ID dari JWT.
+5. Buat antrean serta endpoint approve/reject.
+6. Ubah create payment manual dan approval menjadi atomik dengan row lock; ganti lock 14 hari dengan batas periode.
+7. Bangun UI customer dan UI admin/karyawan serta update API client/types.
+8. Perbarui dokumentasi backup/deploy.
+9. Verifikasi alur, akses, transaksi, file, dan race conditions sebelum merge/deploy.
 
 ## 12. Skenario verifikasi
 
 - Customer tanpa langganan aktif tidak dapat membuat pengajuan.
+- Customer dapat start satu subscription; payload tidak dapat menetapkan customer ID, start date, billing day, atau due date.
+- Start ditolak jika subscription sudah aktif; tanggal 29/30/31 menghasilkan jatuh tempo valid pada bulan berikutnya.
+- Customer hanya dapat cancel subscription aktif miliknya; akses ke ID customer lain dan request cancel berulang ditolak.
+- Cancel menghentikan tagihan baru; restart memakai row subscription yang sama dan mencatat tanggal mulai baru.
 - Customer tidak dapat melihat atau mengakses bukti milik customer lain.
 - Nilai/periode/paket yang dimanipulasi client tidak mengubah tagihan server.
 - File kosong, terlalu besar, atau tipe tak diizinkan ditolak.
@@ -144,4 +184,6 @@ Pemeriksaan duplikasi periode dilakukan di seluruh jalur: upload customer, appro
 - Self-service customer memakai metode non-tunai; Cash tetap untuk petugas.
 - JPEG/PNG/WebP/PDF dan batas 5 MB merupakan default teknis awal.
 - Alur hanya membuat pengajuan untuk periode aktif, bukan periode bulan depan yang belum jatuh.
+- Rencana awal menganggap cancel mengubah status layanan segera. Perlu diputuskan sebelum implementasi apakah layanan berhenti saat dikonfirmasi atau tetap berjalan sampai `NextDueDate`.
+- Perlu diputuskan apakah cancel diblokir saat ada payment submission `pending` atau submission ditutup otomatis. Rekomendasi awal: tolak cancel sementara sampai pending direview agar approval dan cancellation tidak berlawanan.
 
