@@ -3,7 +3,6 @@ package services
 import (
 	"errors"
 	"net/http"
-	"os"
 	"strings"
 	"system-wifi/config"
 	"system-wifi/database/models"
@@ -155,12 +154,12 @@ func Login(phone string, password *string, deviceID string) (map[string]interfac
 		"exp":   time.Now().Add(time.Hour * 3).Unix(), // 3 hours expiration
 	})
 
-	jwtSecret := os.Getenv("JWT_SECRET")
-	if jwtSecret == "" {
-		return nil, utils.NewAppError(http.StatusInternalServerError, "JWT_SECRET belum dikonfigurasi")
+	jwtSecret, err := config.JWTSecret()
+	if err != nil {
+		return nil, utils.NewAppError(http.StatusInternalServerError, "Konfigurasi JWT tidak valid")
 	}
 
-	tokenString, err := token.SignedString([]byte(jwtSecret))
+	tokenString, err := token.SignedString(jwtSecret)
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal membuat token")
 	}
