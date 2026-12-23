@@ -28,19 +28,36 @@ func haversineDistance(lat1, lon1, lat2, lon2 float64) float64 {
 	const R = 6371000 // Earth radius in meters
 
 	dLat := (lat2 - lat1) * (math.Pi / 180.0)
-	dLon := (lon2 - lon1) * (math.Pi / 180.0)
+	dLon := math.Remainder(lon2-lon1, 360) * (math.Pi / 180.0)
 
 	lat1Rad := lat1 * (math.Pi / 180.0)
 	lat2Rad := lat2 * (math.Pi / 180.0)
 
 	a := math.Sin(dLat/2)*math.Sin(dLat/2) +
 		math.Sin(dLon/2)*math.Sin(dLon/2)*math.Cos(lat1Rad)*math.Cos(lat2Rad)
+	if a < 0 {
+		a = 0
+	} else if a > 1 {
+		a = 1
+	}
 	c := 2 * math.Atan2(math.Sqrt(a), math.Sqrt(1-a))
 
 	return R * c
 }
 
+func validateGPSCoordinates(lat, lng float64) *utils.AppError {
+	if math.IsNaN(lat) || math.IsInf(lat, 0) || math.IsNaN(lng) || math.IsInf(lng, 0) ||
+		lat < -90 || lat > 90 || lng < -180 || lng > 180 {
+		return utils.NewAppError(http.StatusBadRequest, "Koordinat GPS tidak valid")
+	}
+	return nil
+}
+
 func ClockIn(userID float64, lat, lng float64) (*models.Attendance, *utils.AppError) {
+	if appErr := validateGPSCoordinates(lat, lng); appErr != nil {
+		return nil, appErr
+	}
+
 	now := time.Now().In(locWIB)
 	dateStr := now.Format("2006-01-02")
 
@@ -111,6 +128,10 @@ func ClockIn(userID float64, lat, lng float64) (*models.Attendance, *utils.AppEr
 }
 
 func ClockOut(userID float64, lat, lng float64) (*models.Attendance, *utils.AppError) {
+	if appErr := validateGPSCoordinates(lat, lng); appErr != nil {
+		return nil, appErr
+	}
+
 	now := time.Now().In(locWIB)
 	dateStr := now.Format("2006-01-02")
 

@@ -16,15 +16,15 @@ func ClockIn(c *gin.Context) {
 	}
 
 	var input struct {
-		Lat float64 `json:"lat" binding:"required"`
-		Lng float64 `json:"lng" binding:"required"`
+		Lat *float64 `json:"lat" binding:"required"`
+		Lng *float64 `json:"lng" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Lat and Lng are required"})
 		return
 	}
 
-	attendance, appErr := services.ClockIn(userID.(float64), input.Lat, input.Lng)
+	attendance, appErr := services.ClockIn(userID.(float64), *input.Lat, *input.Lng)
 	if appErr != nil {
 		c.JSON(appErr.StatusCode, gin.H{"error": appErr.Message})
 		return
@@ -45,15 +45,15 @@ func ClockOut(c *gin.Context) {
 	}
 
 	var input struct {
-		Lat float64 `json:"lat" binding:"required"`
-		Lng float64 `json:"lng" binding:"required"`
+		Lat *float64 `json:"lat" binding:"required"`
+		Lng *float64 `json:"lng" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Lat and Lng are required"})
 		return
 	}
 
-	attendance, appErr := services.ClockOut(userID.(float64), input.Lat, input.Lng)
+	attendance, appErr := services.ClockOut(userID.(float64), *input.Lat, *input.Lng)
 	if appErr != nil {
 		c.JSON(appErr.StatusCode, gin.H{"error": appErr.Message})
 		return
