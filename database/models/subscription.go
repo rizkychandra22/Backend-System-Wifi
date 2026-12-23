@@ -12,6 +12,8 @@ type Subscription struct {
 	WifiPackage   *WifiPackage `json:"wifi_package" gorm:"foreignKey:WifiPackageID"`
 	BillingDay    int          `json:"billing_day" gorm:"not null"`
 	NextDueDate   time.Time    `json:"next_due_date" gorm:"not null"`
+	StartedAt     *time.Time   `json:"started_at,omitempty"`
+	CancelledAt   *time.Time   `json:"cancelled_at,omitempty"`
 	Status        string       `json:"status" gorm:"type:varchar(20);default:'active'"`
 	CreatedByID   *uint        `json:"created_by_id"`
 	CreatedBy     *User        `json:"created_by" gorm:"foreignKey:CreatedByID"`

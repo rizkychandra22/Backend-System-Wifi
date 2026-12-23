@@ -26,6 +26,7 @@ func main() {
 		&models.Attendance{},
 		&models.WifiPackage{},
 		&models.Payment{},
+		&models.PaymentSubmission{},
 		&models.Overtime{},
 		&models.Subscription{},
 		&models.Allowance{},
