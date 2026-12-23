@@ -1,9 +1,9 @@
 package handlers
 
 import (
+	"net/http"
 	"system-wifi/database/models"
 	"system-wifi/services"
-	"net/http"
 
 	"github.com/gin-gonic/gin"
 )
@@ -48,11 +48,9 @@ func GetUsers(c *gin.Context) {
 
 	var employeeID *uint
 	if userRole == string(models.RoleEmployee) {
-		if c.Query("all") != "true" {
-			userIDClaim, _ := c.Get("userID")
-			id := uint(userIDClaim.(float64))
-			employeeID = &id
-		}
+		userIDClaim, _ := c.Get("userID")
+		id := uint(userIDClaim.(float64))
+		employeeID = &id
 	}
 
 	users, appErr := services.GetUsers(employeeID)
@@ -78,7 +76,17 @@ func GetAdminContact(c *gin.Context) {
 
 // Get user by ID
 func GetUserByID(c *gin.Context) {
-	user, appErr := services.GetUserByID(c.Param("id"))
+	userRoleClaim, _ := c.Get("userRole")
+	userRole := userRoleClaim.(string)
+
+	var employeeID *uint
+	if userRole == string(models.RoleEmployee) {
+		userIDClaim, _ := c.Get("userID")
+		id := uint(userIDClaim.(float64))
+		employeeID = &id
+	}
+
+	user, appErr := services.GetUserByID(c.Param("id"), employeeID)
 	if appErr != nil {
 		c.JSON(appErr.StatusCode, gin.H{"error": appErr.Message})
 		return

@@ -1,10 +1,10 @@
 package services
 
 import (
+	"net/http"
 	"system-wifi/config"
 	"system-wifi/database/models"
 	"system-wifi/utils"
-	"net/http"
 )
 
 func CreateUser(name, phone string, role models.Role, address *string, registeredByID *uint) (*models.User, *utils.AppError) {
@@ -45,9 +45,13 @@ func GetAdminContact() (*models.User, *utils.AppError) {
 	return &admin, nil
 }
 
-func GetUserByID(id string) (*models.User, *utils.AppError) {
+func GetUserByID(id string, employeeID *uint) (*models.User, *utils.AppError) {
 	var user models.User
-	if err := config.DB.First(&user, id).Error; err != nil {
+	query := config.DB.Preload("RegisteredBy")
+	if employeeID != nil {
+		query = query.Where("role = ? AND registered_by_id = ?", models.RoleCustomer, *employeeID)
+	}
+	if err := query.First(&user, id).Error; err != nil {
 		return nil, utils.NewAppError(http.StatusNotFound, "Pengguna tidak ditemukan")
 	}
 	return &user, nil
