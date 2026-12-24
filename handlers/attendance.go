@@ -1,8 +1,8 @@
 package handlers
 
 import (
+	"app-netverse/services"
 	"net/http"
-	"system-wifi/services"
 
 	"github.com/gin-gonic/gin"
 )

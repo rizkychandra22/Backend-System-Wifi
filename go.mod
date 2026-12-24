@@ -1,4 +1,4 @@
-module system-wifi
+module app-netverse
 
 go 1.25.5
 

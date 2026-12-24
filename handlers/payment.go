@@ -1,12 +1,12 @@
 package handlers
 
 import (
+	"app-netverse/database"
+	"app-netverse/services"
+	"app-netverse/utils"
 	"fmt"
 	"net/http"
 	"os"
-	"system-wifi/database/models"
-	"system-wifi/services"
-	"system-wifi/utils"
 
 	"github.com/gin-gonic/gin"
 )
@@ -169,7 +169,7 @@ func GetCustomerPayments(c *gin.Context) {
 	}
 	userRole := userRoleClaim.(string)
 
-	if userRole == string(models.RoleCustomer) {
+	if userRole == string(database.RoleCustomer) {
 		userIDClaim, _ := c.Get("userID")
 		userID := uint(userIDClaim.(float64))
 

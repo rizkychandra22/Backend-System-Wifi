@@ -1,14 +1,13 @@
 package handlers
 
 import (
-	"system-wifi/database/models"
-	"system-wifi/services"
+	"app-netverse/database"
+	"app-netverse/services"
 	"fmt"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
 )
-
 
 func GetCustomerSubscription(c *gin.Context) {
 	customerID := c.Param("id")
@@ -20,7 +19,7 @@ func GetCustomerSubscription(c *gin.Context) {
 	}
 	userRole := userRoleClaim.(string)
 
-	if userRole == string(models.RoleCustomer) {
+	if userRole == string(database.RoleCustomer) {
 		userIDClaim, _ := c.Get("userID")
 		userID := uint(userIDClaim.(float64))
 
@@ -43,4 +42,3 @@ func GetCustomerSubscription(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{"data": subscription})
 }
-

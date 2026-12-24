@@ -1,10 +1,9 @@
 package handlers
 
 import (
-	"system-wifi/config"
-	"system-wifi/database/models"
-	"system-wifi/services"
-	"system-wifi/utils"
+	"app-netverse/config"
+	"app-netverse/database"
+	"app-netverse/services"
 	"net/http"
 	"time"
 
@@ -15,9 +14,9 @@ type OvertimeInput struct {
 	UserID      uint   `json:"user_id"`
 	Title       string `json:"title" binding:"required"`
 	Description string `json:"description" binding:"required"`
-	Date        string `json:"date" binding:"required"` // format: YYYY-MM-DD
+	Date        string `json:"date" binding:"required"`       // format: YYYY-MM-DD
 	StartTime   string `json:"start_time" binding:"required"` // format: HH:mm
-	EndTime     string `json:"end_time" binding:"required"` // format: HH:mm
+	EndTime     string `json:"end_time" binding:"required"`   // format: HH:mm
 }
 
 func CreateOvertime(c *gin.Context) {
@@ -33,7 +32,7 @@ func CreateOvertime(c *gin.Context) {
 
 	// Jika employee, paksa userID = diri sendiri. Jika admin, gunakan dari input (jika ada)
 	targetUserID := userID
-	if userRole == string(models.RoleAdmin) && input.UserID != 0 {
+	if userRole == string(database.RoleAdmin) && input.UserID != 0 {
 		targetUserID = input.UserID
 	}
 
@@ -72,23 +71,22 @@ func GetOvertimes(c *gin.Context) {
 	userIDVal, _ := c.Get("userID")
 	userID := uint(userIDVal.(float64))
 
-	var overtimes []models.Overtime
-	var appErr *utils.AppError
-
-	if userRole == string(models.RoleAdmin) {
-		overtimes, appErr = services.GetAllOvertimes()
-	} else {
-		overtimes, appErr = services.GetUserOvertimes(userID)
+	if userRole == string(database.RoleAdmin) {
+		overtimes, appErr := services.GetAllOvertimes()
+		if appErr != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mengambil data lembur"})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"data": overtimes})
+		return
 	}
 
+	overtimes, appErr := services.GetUserOvertimes(userID)
 	if appErr != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mengambil data lembur"})
 		return
 	}
-
-	c.JSON(http.StatusOK, gin.H{
-		"data": overtimes,
-	})
+	c.JSON(http.StatusOK, gin.H{"data": overtimes})
 }
 
 func GetOvertime(c *gin.Context) {
@@ -104,7 +102,7 @@ func GetOvertime(c *gin.Context) {
 	userIDVal, _ := c.Get("userID")
 	userID := uint(userIDVal.(float64))
 
-	if userRole != string(models.RoleAdmin) && overtime.UserID != userID {
+	if userRole != string(database.RoleAdmin) && overtime.UserID != userID {
 		c.JSON(http.StatusForbidden, gin.H{"error": "Anda tidak berhak melihat data ini"})
 		return
 	}
@@ -116,7 +114,7 @@ func GetOvertime(c *gin.Context) {
 
 func UpdateOvertime(c *gin.Context) {
 	userRole, _ := c.Get("userRole")
-	if userRole != string(models.RoleAdmin) {
+	if userRole != string(database.RoleAdmin) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "Hanya admin yang dapat mengedit data lembur secara bebas"})
 		return
 	}
@@ -163,16 +161,16 @@ func DeleteOvertime(c *gin.Context) {
 
 	// Cek kepemilikan jika karyawan
 	userRole, _ := c.Get("userRole")
-	if userRole != string(models.RoleAdmin) {
+	if userRole != string(database.RoleAdmin) {
 		userIDVal, _ := c.Get("userID")
 		userID := uint(userIDVal.(float64))
-		
+
 		overtime, err := services.GetOvertimeByID(id)
 		if err != nil {
 			c.JSON(err.StatusCode, gin.H{"error": err.Message})
 			return
 		}
-		
+
 		if overtime.UserID != userID {
 			c.JSON(http.StatusForbidden, gin.H{"error": "Anda tidak berhak menghapus data ini"})
 			return

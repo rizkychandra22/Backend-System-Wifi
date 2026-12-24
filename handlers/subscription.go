@@ -1,10 +1,10 @@
 package handlers
 
 import (
+	"app-netverse/database"
+	"app-netverse/services"
 	"fmt"
 	"net/http"
-	"system-wifi/database/models"
-	"system-wifi/services"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -113,7 +113,7 @@ func GetSubscriptionByCustomerID(c *gin.Context) {
 	}
 	userRole := userRoleClaim.(string)
 
-	if userRole == string(models.RoleCustomer) {
+	if userRole == string(database.RoleCustomer) {
 		userIDClaim, _ := c.Get("userID")
 		userID := uint(userIDClaim.(float64))
 
@@ -145,7 +145,7 @@ func GetAllSubscriptions(c *gin.Context) {
 		return
 	}
 	userRole := userRoleClaim.(string)
-	if userRole == string(models.RoleCustomer) {
+	if userRole == string(database.RoleCustomer) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "Forbidden"})
 		return
 	}
@@ -168,7 +168,7 @@ func DeleteSubscription(c *gin.Context) {
 		return
 	}
 	userRole := userRoleClaim.(string)
-	if userRole != string(models.RoleAdmin) {
+	if userRole != string(database.RoleAdmin) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "Hanya admin yang diperbolehkan menghapus data langganan"})
 		return
 	}

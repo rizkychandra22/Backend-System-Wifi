@@ -16,7 +16,7 @@ import (
 
 	"gorm.io/plugin/dbresolver"
 
-	"system-wifi/database/gen/models"
+	"app-netverse/database/gen/models"
 )
 
 func newSubscription(db *gorm.DB, opts ...gen.DOOption) subscription {

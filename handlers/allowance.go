@@ -1,8 +1,8 @@
 package handlers
 
 import (
-	"system-wifi/database/models"
-	"system-wifi/services"
+	"app-netverse/database"
+	"app-netverse/services"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -19,7 +19,7 @@ type AllowanceInput struct {
 
 func CreateAllowance(c *gin.Context) {
 	userRole, _ := c.Get("userRole")
-	if userRole != string(models.RoleAdmin) {
+	if userRole != string(database.RoleAdmin) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "Hanya admin yang dapat menambahkan tunjangan/bonus"})
 		return
 	}
@@ -60,36 +60,27 @@ func GetAllowances(c *gin.Context) {
 	userID := uint(userIDVal.(float64))
 	monthFilter := c.Query("month")
 
-	var allowances []models.Allowance
-	var appErr error
-
-	if userRole == string(models.RoleAdmin) {
-		var err *models.Allowance // dummy for type
-		_ = err
-		allList, serviceErr := services.GetAllAllowances(monthFilter)
-		allowances = allList
-		if serviceErr != nil {
-			appErr = serviceErr
+	if userRole == string(database.RoleAdmin) {
+		allowances, appErr := services.GetAllAllowances(monthFilter)
+		if appErr != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mengambil data tunjangan/bonus"})
+			return
 		}
-	} else if userRole == string(models.RoleEmployee) {
-		empList, serviceErr := services.GetEmployeeAllowances(userID, monthFilter)
-		allowances = empList
-		if serviceErr != nil {
-			appErr = serviceErr
-		}
-	} else {
-		c.JSON(http.StatusForbidden, gin.H{"error": "Akses ditolak"})
+		c.JSON(http.StatusOK, gin.H{"data": allowances})
 		return
 	}
 
-	if appErr != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mengambil data tunjangan/bonus"})
+	if userRole == string(database.RoleEmployee) {
+		allowances, appErr := services.GetEmployeeAllowances(userID, monthFilter)
+		if appErr != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mengambil data tunjangan/bonus"})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"data": allowances})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{
-		"data": allowances,
-	})
+	c.JSON(http.StatusForbidden, gin.H{"error": "Akses ditolak"})
 }
 
 func GetAllowance(c *gin.Context) {
@@ -105,7 +96,7 @@ func GetAllowance(c *gin.Context) {
 	userID := uint(userIDVal.(float64))
 
 	// Jika employee, hanya boleh lihat jika global atau milik sendiri
-	if userRole == string(models.RoleEmployee) {
+	if userRole == string(database.RoleEmployee) {
 		if allowance.TargetType == "personal" && (allowance.UserID == nil || *allowance.UserID != userID) {
 			c.JSON(http.StatusForbidden, gin.H{"error": "Akses ditolak"})
 			return
@@ -119,7 +110,7 @@ func GetAllowance(c *gin.Context) {
 
 func UpdateAllowance(c *gin.Context) {
 	userRole, _ := c.Get("userRole")
-	if userRole != string(models.RoleAdmin) {
+	if userRole != string(database.RoleAdmin) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "Hanya admin yang dapat mengubah tunjangan/bonus"})
 		return
 	}
@@ -154,7 +145,7 @@ func UpdateAllowance(c *gin.Context) {
 
 func DeleteAllowance(c *gin.Context) {
 	userRole, _ := c.Get("userRole")
-	if userRole != string(models.RoleAdmin) {
+	if userRole != string(database.RoleAdmin) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "Hanya admin yang dapat menghapus tunjangan/bonus"})
 		return
 	}

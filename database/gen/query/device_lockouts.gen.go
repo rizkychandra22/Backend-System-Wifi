@@ -16,7 +16,7 @@ import (
 
 	"gorm.io/plugin/dbresolver"
 
-	"system-wifi/database/gen/models"
+	"app-netverse/database/gen/models"
 )
 
 func newDeviceLockout(db *gorm.DB, opts ...gen.DOOption) deviceLockout {
