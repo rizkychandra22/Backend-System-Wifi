@@ -16,5 +16,8 @@ func SetupUserRoutes(r *gin.Engine) {
 		userRoutes.PUT("/:id", middlewares.RequireRole("admin", "employee"), handlers.UserHandler.UpdateUser)
 		userRoutes.DELETE("/:id", middlewares.RequireRole("admin"), handlers.UserHandler.DeleteUser)
 		userRoutes.PUT("/:id/reset-ip", middlewares.RequireRole("admin"), handlers.UserHandler.ResetUserIP)
+		userRoutes.GET("/:id/subscription", middlewares.RequireRole("customer"), handlers.UserHandler.GetCustomerSubscription)
+		userRoutes.PUT("/profile", middlewares.RequireRole("admin", "employee", "customer"), handlers.UserHandler.UpdateProfile)
+		userRoutes.PUT("/password", middlewares.RequireRole("admin", "employee", "customer"), handlers.UserHandler.UpdatePassword)
 	}
 }
