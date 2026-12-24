@@ -4,11 +4,12 @@ import (
 	"app-netverse/config"
 	"app-netverse/database/gen/models"
 	"app-netverse/jobs"
+	"app-netverse/middlewares"
 	"app-netverse/routers"
 	"log"
 	"net/http"
+	"time"
 
-	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 )
 
@@ -46,11 +47,12 @@ func main() {
 
 	r := gin.Default()
 
-	// Enable CORS untuk semua origin dan izinkan header Authorization
-	corsConfig := cors.DefaultConfig()
-	corsConfig.AllowAllOrigins = true
-	corsConfig.AllowHeaders = []string{"Origin", "Content-Length", "Content-Type", "Authorization"}
-	r.Use(cors.New(corsConfig))
+	r.Use(
+		middlewares.CORS(),
+		middlewares.RequestID(),
+		middlewares.RequestSizeLimit(6<<20),
+		middlewares.RateLimit(120, time.Minute),
+	)
 
 	// Setup Routes
 	routers.SetupRouters(r)
