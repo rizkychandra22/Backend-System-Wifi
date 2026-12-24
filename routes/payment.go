@@ -2,8 +2,8 @@ package routes
 
 import (
 	"github.com/gin-gonic/gin"
-	"system-wifi/handlers"
-	"system-wifi/middlewares"
+	"app-netverse/handlers"
+	"app-netverse/middlewares"
 )
 
 func SetupPaymentRoutes(r *gin.Engine) {

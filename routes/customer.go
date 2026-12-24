@@ -1,8 +1,8 @@
 package routes
 
 import (
-	"system-wifi/handlers"
-	"system-wifi/middlewares"
+	"app-netverse/handlers"
+	"app-netverse/middlewares"
 	"github.com/gin-gonic/gin"
 )
 
