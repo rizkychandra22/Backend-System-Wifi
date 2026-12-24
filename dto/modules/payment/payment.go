@@ -15,3 +15,20 @@ type PaymentSubmission struct {
 	WifiPackage *models.WifiPackage `json:"wifi_package,omitempty"`
 	ReviewedBy  *models.User        `json:"reviewed_by,omitempty"`
 }
+
+type PaymentCreateRequest struct {
+	CustomerID    uint   `json:"customer_id" binding:"required"`
+	WifiPackageID uint   `json:"wifi_package_id" binding:"required"`
+	PaymentMethod string `json:"payment_method" binding:"required"`
+}
+
+type PaymentReviewRequest struct {
+	Status          string `json:"status" binding:"required"`
+	RejectionReason string `json:"rejection_reason"`
+}
+
+type PaymentUpdateRequest struct {
+	CustomerID    uint   `json:"customer_id" binding:"required"`
+	WifiPackageID uint   `json:"wifi_package_id" binding:"required"`
+	PaymentMethod string `json:"payment_method" binding:"required"`
+}
