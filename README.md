@@ -48,6 +48,9 @@ environment: `DATABASE_URL`, atau `DB_HOST`, `DB_PORT`, `DB_USERNAME`,
 berada di host lokal (`localhost`, `127.0.0.1`, atau `::1`). Jalankan dari root
 project:
 
+GORM Gen membawa driver MySQL sebagai dependency transitif melalui
+`gorm.io/datatypes`. Aplikasi dan generator tetap terhubung ke PostgreSQL.
+
 ```powershell
 go run gen.go
 ```
