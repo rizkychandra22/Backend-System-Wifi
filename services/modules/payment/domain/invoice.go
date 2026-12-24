@@ -11,6 +11,7 @@ import (
 	"app-netverse/database/gen/models"
 	"app-netverse/database/gen/query"
 	"app-netverse/dto"
+	"app-netverse/repositories"
 	"app-netverse/utils"
 
 	"gorm.io/gorm"
@@ -118,7 +119,7 @@ func (p *paymentInvoice) CreatePayment(customerID, _ uint, createdByID uint, pay
 		}
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mencatat pembayaran")
 	}
-	return p.attachPaymentRelation(q, payment), nil
+	return repositories.PaymentRepository.WithRelation(payment), nil
 }
 
 func (p *paymentInvoice) GetCustomerPayments(customerID string) ([]dto.Payment, *utils.AppError) {
@@ -132,7 +133,7 @@ func (p *paymentInvoice) GetCustomerPayments(customerID string) ([]dto.Payment, 
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mengambil data pembayaran")
 	}
-	return p.attachPaymentRelations(q, payments), nil
+	return repositories.PaymentRepository.WithRelations(payments), nil
 }
 
 func (p *paymentInvoice) GetPaymentByID(id string) (*dto.Payment, *utils.AppError) {
@@ -145,7 +146,7 @@ func (p *paymentInvoice) GetPaymentByID(id string) (*dto.Payment, *utils.AppErro
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusNotFound, "Pembayaran tidak ditemukan")
 	}
-	return p.attachPaymentRelation(q, payment), nil
+	return repositories.PaymentRepository.WithRelation(payment), nil
 }
 
 func (p *paymentInvoice) GetAllPayments() ([]dto.Payment, *utils.AppError) {
@@ -154,7 +155,7 @@ func (p *paymentInvoice) GetAllPayments() ([]dto.Payment, *utils.AppError) {
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mengambil seluruh data pembayaran")
 	}
-	return p.attachPaymentRelations(q, payments), nil
+	return repositories.PaymentRepository.WithRelations(payments), nil
 }
 
 func (p *paymentInvoice) UpdatePayment(id string, customerID, wifiPackageID uint, paymentMethod string) (*dto.Payment, *utils.AppError) {
@@ -201,7 +202,7 @@ func (p *paymentInvoice) UpdatePayment(id string, customerID, wifiPackageID uint
 	if err := q.Payment.WithContext(context.Background()).Save(payment); err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal memperbarui pembayaran")
 	}
-	return p.attachPaymentRelation(q, payment), nil
+	return repositories.PaymentRepository.WithRelation(payment), nil
 }
 
 func (p *paymentInvoice) DeletePayment(id string) *utils.AppError {
@@ -282,28 +283,4 @@ func (p *paymentInvoice) DeletePayment(id string) *utils.AppError {
 		return utils.NewAppError(http.StatusInternalServerError, "Gagal menghapus pembayaran")
 	}
 	return nil
-}
-
-func (p *paymentInvoice) attachPaymentRelations(q *query.Query, payments []*models.Payment) []dto.Payment {
-	result := make([]dto.Payment, 0, len(payments))
-	for _, payment := range payments {
-		result = append(result, *p.attachPaymentRelation(q, payment))
-	}
-	return result
-}
-
-func (p *paymentInvoice) attachPaymentRelation(q *query.Query, payment *models.Payment) *dto.Payment {
-	response := &dto.Payment{Payment: *payment}
-	if customer, err := q.User.WithContext(context.Background()).Where(q.User.ID.Eq(payment.CustomerID)).First(); err == nil {
-		response.Customer = customer
-	}
-	if wifiPackage, err := q.WifiPackage.WithContext(context.Background()).Where(q.WifiPackage.ID.Eq(payment.WifiPackageID)).First(); err == nil {
-		response.WifiPackage = wifiPackage
-	}
-	if payment.CreatedByID != nil {
-		if creator, err := q.User.WithContext(context.Background()).Where(q.User.ID.Eq(*payment.CreatedByID)).First(); err == nil {
-			response.CreatedBy = creator
-		}
-	}
-	return response
 }

@@ -11,6 +11,7 @@ import (
 	"app-netverse/database/gen/models"
 	"app-netverse/database/gen/query"
 	"app-netverse/dto"
+	"app-netverse/repositories"
 	"app-netverse/utils"
 	"gorm.io/gen/field"
 )
@@ -60,7 +61,7 @@ func CreateAllowance(title, description string, amount float64, month, targetTyp
 	if err := q.Allowance.WithContext(context.Background()).Create(allowance); err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal menyimpan data tunjangan/bonus")
 	}
-	responses := attachAllowanceRelations(q, []*models.Allowance{allowance})
+	responses := repositories.AllowanceRepository.WithRelations([]*models.Allowance{allowance})
 	return &responses[0], nil
 }
 
@@ -74,7 +75,7 @@ func GetAllAllowances(monthFilter string) ([]dto.Allowance, *utils.AppError) {
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mengambil data tunjangan/bonus")
 	}
-	return attachAllowanceRelations(q, allowances), nil
+	return repositories.AllowanceRepository.WithRelations(allowances), nil
 }
 
 func GetEmployeeAllowances(employeeID uint, monthFilter string) ([]dto.Allowance, *utils.AppError) {
@@ -90,7 +91,7 @@ func GetEmployeeAllowances(employeeID uint, monthFilter string) ([]dto.Allowance
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mengambil data tunjangan/bonus karyawan")
 	}
-	return attachAllowanceRelations(q, allowances), nil
+	return repositories.AllowanceRepository.WithRelations(allowances), nil
 }
 
 func GetAllowanceByID(id string) (*dto.Allowance, *utils.AppError) {
@@ -103,7 +104,7 @@ func GetAllowanceByID(id string) (*dto.Allowance, *utils.AppError) {
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusNotFound, "Data tunjangan/bonus tidak ditemukan")
 	}
-	responses := attachAllowanceRelations(q, []*models.Allowance{allowance})
+	responses := repositories.AllowanceRepository.WithRelations([]*models.Allowance{allowance})
 	return &responses[0], nil
 }
 
@@ -147,7 +148,7 @@ func UpdateAllowance(id string, title, description string, amount float64, month
 	if err := q.Allowance.WithContext(context.Background()).Save(allowance); err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal memperbarui data tunjangan/bonus")
 	}
-	responses := attachAllowanceRelations(q, []*models.Allowance{allowance})
+	responses := repositories.AllowanceRepository.WithRelations([]*models.Allowance{allowance})
 	return &responses[0], nil
 }
 
@@ -165,34 +166,4 @@ func DeleteAllowance(id string) *utils.AppError {
 		return utils.NewAppError(http.StatusInternalServerError, "Gagal menghapus data tunjangan/bonus")
 	}
 	return nil
-}
-
-func attachAllowanceRelations(q *query.Query, allowances []*models.Allowance) []dto.Allowance {
-	userIDs := make([]int64, 0, len(allowances)*2)
-	for _, allowance := range allowances {
-		if allowance.UserID != nil {
-			userIDs = append(userIDs, *allowance.UserID)
-		}
-		userIDs = append(userIDs, allowance.CreatedByID)
-	}
-
-	usersByID := make(map[int64]*models.User, len(userIDs))
-	if len(userIDs) > 0 {
-		users, err := q.User.WithContext(context.Background()).Where(q.User.ID.In(userIDs...)).Find()
-		if err == nil {
-			for _, user := range users {
-				usersByID[user.ID] = user
-			}
-		}
-	}
-
-	result := make([]dto.Allowance, 0, len(allowances))
-	for _, allowance := range allowances {
-		item := dto.Allowance{Allowance: *allowance, CreatedBy: usersByID[allowance.CreatedByID]}
-		if allowance.UserID != nil {
-			item.User = usersByID[*allowance.UserID]
-		}
-		result = append(result, item)
-	}
-	return result
 }

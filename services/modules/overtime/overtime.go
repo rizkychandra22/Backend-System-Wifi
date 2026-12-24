@@ -11,6 +11,7 @@ import (
 	"app-netverse/database/gen/models"
 	"app-netverse/database/gen/query"
 	"app-netverse/dto"
+	"app-netverse/repositories"
 	"app-netverse/utils"
 )
 
@@ -37,7 +38,8 @@ func CreateOvertime(userID uint, title, description, date string, startTime, end
 	if err := q.Overtime.WithContext(context.Background()).Create(overtime); err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mencatat lembur")
 	}
-	return attachOvertimeUser(q, overtime), nil
+	items := repositories.OvertimeRepository.WithUser([]*models.Overtime{overtime})
+	return &items[0], nil
 }
 
 func GetAllOvertimes() ([]dto.Overtime, *utils.AppError) {
@@ -47,7 +49,7 @@ func GetAllOvertimes() ([]dto.Overtime, *utils.AppError) {
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mengambil data lembur")
 	}
-	return attachOvertimeUsers(q, overtimes), nil
+	return repositories.OvertimeRepository.WithUser(overtimes), nil
 }
 
 func GetUserOvertimes(userID uint) ([]dto.Overtime, *utils.AppError) {
@@ -58,7 +60,7 @@ func GetUserOvertimes(userID uint) ([]dto.Overtime, *utils.AppError) {
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mengambil data lembur")
 	}
-	return attachOvertimeUsers(q, overtimes), nil
+	return repositories.OvertimeRepository.WithUser(overtimes), nil
 }
 
 func GetOvertimeByID(id string) (*dto.Overtime, *utils.AppError) {
@@ -71,7 +73,8 @@ func GetOvertimeByID(id string) (*dto.Overtime, *utils.AppError) {
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusNotFound, "Data lembur tidak ditemukan")
 	}
-	return attachOvertimeUser(q, overtime), nil
+	items := repositories.OvertimeRepository.WithUser([]*models.Overtime{overtime})
+	return &items[0], nil
 }
 
 func UpdateOvertime(id string, title, description, date string, startTime, endTime time.Time, userID uint) (*dto.Overtime, *utils.AppError) {
@@ -102,7 +105,8 @@ func UpdateOvertime(id string, title, description, date string, startTime, endTi
 	if err := q.Overtime.WithContext(context.Background()).Save(overtime); err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal memperbarui data lembur")
 	}
-	return attachOvertimeUser(q, overtime), nil
+	items := repositories.OvertimeRepository.WithUser([]*models.Overtime{overtime})
+	return &items[0], nil
 }
 
 func DeleteOvertime(id string) *utils.AppError {
@@ -119,31 +123,4 @@ func DeleteOvertime(id string) *utils.AppError {
 		return utils.NewAppError(http.StatusInternalServerError, "Gagal menghapus data lembur")
 	}
 	return nil
-}
-
-func attachOvertimeUsers(q *query.Query, overtimes []*models.Overtime) []dto.Overtime {
-	userIDs := make([]int64, 0, len(overtimes))
-	for _, overtime := range overtimes {
-		userIDs = append(userIDs, overtime.UserID)
-	}
-	usersByID := make(map[int64]*models.User, len(userIDs))
-	if len(userIDs) > 0 {
-		users, err := q.User.WithContext(context.Background()).Where(q.User.ID.In(userIDs...)).Find()
-		if err == nil {
-			for _, user := range users {
-				usersByID[user.ID] = user
-			}
-		}
-	}
-
-	result := make([]dto.Overtime, 0, len(overtimes))
-	for _, overtime := range overtimes {
-		result = append(result, dto.Overtime{Overtime: *overtime, User: usersByID[overtime.UserID]})
-	}
-	return result
-}
-
-func attachOvertimeUser(q *query.Query, overtime *models.Overtime) *dto.Overtime {
-	users := attachOvertimeUsers(q, []*models.Overtime{overtime})
-	return &users[0]
 }

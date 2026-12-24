@@ -14,6 +14,7 @@ import (
 	"app-netverse/database/gen/models"
 	"app-netverse/database/gen/query"
 	"app-netverse/dto"
+	"app-netverse/repositories"
 	"app-netverse/utils"
 
 	"gorm.io/gorm"
@@ -272,35 +273,11 @@ func GetAttendanceHistory(userID float64) ([]models.Attendance, *utils.AppError)
 }
 
 func GetAllAttendance() ([]dto.Attendance, *utils.AppError) {
-	q := query.Use(config.DB)
-	users, err := q.User.WithContext(context.Background()).Where(q.User.Role.Eq(string(constants.RoleEmployee))).Find()
+	attendances, err := repositories.AttendanceRepository.GetAll()
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mengambil data absen")
 	}
-	userIDs := make([]int64, 0, len(users))
-	usersByID := make(map[int64]*models.User, len(users))
-	for _, user := range users {
-		userIDs = append(userIDs, user.ID)
-		usersByID[user.ID] = user
-	}
-	if len(userIDs) == 0 {
-		return []dto.Attendance{}, nil
-	}
-
-	attendances, err := q.Attendance.WithContext(context.Background()).
-		Where(q.Attendance.UserID.In(userIDs...)).Order(q.Attendance.Date.Desc()).Find()
-	if err != nil {
-		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mengambil data absen")
-	}
-	result := make([]dto.Attendance, 0, len(attendances))
-	for _, attendance := range attendances {
-		var user *models.User
-		if attendance.UserID != nil {
-			user = usersByID[*attendance.UserID]
-		}
-		result = append(result, dto.Attendance{Attendance: *attendance, User: user})
-	}
-	return result, nil
+	return attendances, nil
 }
 
 func CreateManualAttendance(input dto.ManualAttendanceRequest) (*dto.Attendance, *utils.AppError) {
@@ -403,7 +380,7 @@ func CreateManualAttendance(input dto.ManualAttendanceRequest) (*dto.Attendance,
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mencatat absensi manual")
 	}
 
-	return &dto.Attendance{Attendance: *attendance, User: employee}, nil
+	return repositories.AttendanceRepository.WithUser(attendance, employee), nil
 }
 
 func parseManualAttendanceTime(value *string, attendanceDate time.Time) (*time.Time, *utils.AppError) {
@@ -549,12 +526,12 @@ func UpdateAttendance(id string, input dto.AttendanceUpdateRequest) (*dto.Attend
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal memperbarui data absensi")
 	}
 
-	response := &dto.Attendance{Attendance: *attendance}
+	var user *models.User
 	if attendance.UserID != nil {
-		user, err := q.User.WithContext(context.Background()).Where(q.User.ID.Eq(*attendance.UserID)).First()
+		loadedUser, err := q.User.WithContext(context.Background()).Where(q.User.ID.Eq(*attendance.UserID)).First()
 		if err == nil {
-			response.User = user
+			user = loadedUser
 		}
 	}
-	return response, nil
+	return repositories.AttendanceRepository.WithUser(attendance, user), nil
 }

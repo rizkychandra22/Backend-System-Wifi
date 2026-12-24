@@ -12,6 +12,7 @@ import (
 	"app-netverse/database/gen/models"
 	"app-netverse/database/gen/query"
 	"app-netverse/dto"
+	"app-netverse/repositories"
 	"app-netverse/utils"
 
 	"gorm.io/gorm"
@@ -189,7 +190,7 @@ func (p *paymentSubmission) CreatePaymentSubmission(customerID uint, method, pro
 		}
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal menyimpan pembayaran")
 	}
-	return p.attachPaymentSubmissionRelation(q, submission), nil
+	return repositories.PaymentRepository.WithSubmissionRelation(submission), nil
 }
 
 func (p *paymentSubmission) GetPaymentSubmissions(status string, requesterID uint, requesterRole string) ([]dto.PaymentSubmission, *utils.AppError) {
@@ -222,7 +223,7 @@ func (p *paymentSubmission) GetPaymentSubmissions(status string, requesterID uin
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mengambil pembayaran")
 	}
-	return p.attachPaymentSubmissionRelations(q, submissions), nil
+	return repositories.PaymentRepository.WithSubmissionRelations(submissions), nil
 }
 
 func (p *paymentSubmission) GetPaymentSubmissionProofPath(id string, requesterID uint, requesterRole string) (string, *utils.AppError) {
@@ -379,29 +380,5 @@ func (p *paymentSubmission) ReviewPaymentSubmission(id string, reviewerID uint, 
 		}
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal memproses pembayaran")
 	}
-	return p.attachPaymentSubmissionRelation(q, submission), nil
-}
-
-func (p *paymentSubmission) attachPaymentSubmissionRelations(q *query.Query, submissions []*models.PaymentSubmission) []dto.PaymentSubmission {
-	result := make([]dto.PaymentSubmission, 0, len(submissions))
-	for _, submission := range submissions {
-		result = append(result, *p.attachPaymentSubmissionRelation(q, submission))
-	}
-	return result
-}
-
-func (p *paymentSubmission) attachPaymentSubmissionRelation(q *query.Query, submission *models.PaymentSubmission) *dto.PaymentSubmission {
-	response := &dto.PaymentSubmission{PaymentSubmission: *submission}
-	if customer, err := q.User.WithContext(context.Background()).Where(q.User.ID.Eq(submission.CustomerID)).First(); err == nil {
-		response.Customer = customer
-	}
-	if wifiPackage, err := q.WifiPackage.WithContext(context.Background()).Where(q.WifiPackage.ID.Eq(submission.WifiPackageID)).First(); err == nil {
-		response.WifiPackage = wifiPackage
-	}
-	if submission.ReviewedByID != nil {
-		if reviewer, err := q.User.WithContext(context.Background()).Where(q.User.ID.Eq(*submission.ReviewedByID)).First(); err == nil {
-			response.ReviewedBy = reviewer
-		}
-	}
-	return response
+	return repositories.PaymentRepository.WithSubmissionRelation(submission), nil
 }

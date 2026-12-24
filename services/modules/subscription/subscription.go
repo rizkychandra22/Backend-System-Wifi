@@ -13,6 +13,7 @@ import (
 	"app-netverse/database/gen/models"
 	"app-netverse/database/gen/query"
 	"app-netverse/dto"
+	"app-netverse/repositories"
 	"app-netverse/utils"
 
 	"gorm.io/gorm"
@@ -120,7 +121,7 @@ func CreateOrUpdateSubscription(customerID, wifiPackageID uint, billingDay int, 
 		}
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal menyimpan langganan")
 	}
-	return attachSubscriptionRelations(q, subscription), nil
+	return repositories.SubscriptionRepository.WithRelations(subscription), nil
 }
 
 func GetSubscriptionByCustomerID(customerID string) (*dto.Subscription, *utils.AppError) {
@@ -137,7 +138,7 @@ func GetSubscriptionByCustomerID(customerID string) (*dto.Subscription, *utils.A
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mengambil data langganan")
 	}
-	return attachSubscriptionRelations(q, subscription), nil
+	return repositories.SubscriptionRepository.WithRelations(subscription), nil
 }
 
 func GetAllSubscriptions() ([]dto.Subscription, *utils.AppError) {
@@ -146,11 +147,7 @@ func GetAllSubscriptions() ([]dto.Subscription, *utils.AppError) {
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mengambil semua data langganan")
 	}
-	result := make([]dto.Subscription, 0, len(subscriptions))
-	for _, subscription := range subscriptions {
-		result = append(result, *attachSubscriptionRelations(q, subscription))
-	}
-	return result, nil
+	return repositories.SubscriptionRepository.WithRelationsMany(subscriptions), nil
 }
 
 func DeleteSubscription(id string) *utils.AppError {
@@ -285,7 +282,7 @@ func StartCustomerSubscription(customerID, wifiPackageID uint) (*dto.Subscriptio
 		}
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal memulai langganan")
 	}
-	return attachSubscriptionRelations(q, subscription), nil
+	return repositories.SubscriptionRepository.WithRelations(subscription), nil
 }
 
 func CancelCustomerSubscription(customerID uint) (*dto.Subscription, *utils.AppError) {
@@ -344,32 +341,5 @@ func CancelCustomerSubscription(customerID uint) (*dto.Subscription, *utils.AppE
 		}
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal membatalkan langganan")
 	}
-	return attachSubscriptionRelations(q, subscription), nil
-}
-
-func attachSubscriptionRelations(q *query.Query, subscription *models.Subscription) *dto.Subscription {
-	response := &dto.Subscription{Subscription: *subscription}
-	users := make([]int64, 0, 2)
-	users = append(users, subscription.CustomerID)
-	if subscription.CreatedByID != nil {
-		users = append(users, *subscription.CreatedByID)
-	}
-	loadedUsers, err := q.User.WithContext(context.Background()).Where(q.User.ID.In(users...)).Find()
-	if err == nil {
-		for _, user := range loadedUsers {
-			if user.ID == subscription.CustomerID {
-				response.Customer = user
-			}
-			if subscription.CreatedByID != nil && user.ID == *subscription.CreatedByID {
-				response.CreatedBy = user
-			}
-		}
-	}
-
-	packageModel, err := q.WifiPackage.WithContext(context.Background()).
-		Where(q.WifiPackage.ID.Eq(subscription.WifiPackageID)).First()
-	if err == nil {
-		response.WifiPackage = packageModel
-	}
-	return response
+	return repositories.SubscriptionRepository.WithRelations(subscription), nil
 }

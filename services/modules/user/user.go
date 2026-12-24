@@ -10,6 +10,7 @@ import (
 	"app-netverse/database/gen/models"
 	"app-netverse/database/gen/query"
 	"app-netverse/dto"
+	"app-netverse/repositories"
 	"app-netverse/utils"
 
 	"golang.org/x/crypto/bcrypt"
@@ -44,7 +45,7 @@ func GetUsers(employeeID *uint) ([]dto.User, *utils.AppError) {
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mengambil data pengguna")
 	}
-	return attachRegisteredBy(q, users), nil
+	return repositories.UserRepository.WithRegisteredBy(users), nil
 }
 
 func GetAdminContact() (*models.User, *utils.AppError) {
@@ -75,7 +76,7 @@ func GetUserByID(id string, employeeID *uint) (*dto.User, *utils.AppError) {
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusNotFound, "Pengguna tidak ditemukan")
 	}
-	users := attachRegisteredBy(q, []*models.User{user})
+	users := repositories.UserRepository.WithRegisteredBy([]*models.User{user})
 	return &users[0], nil
 }
 
@@ -195,33 +196,4 @@ func UpdatePassword(userID float64, oldPassword, newPassword string) *utils.AppE
 		return utils.NewAppError(http.StatusInternalServerError, "Gagal menyimpan password baru")
 	}
 	return nil
-}
-
-func attachRegisteredBy(q *query.Query, users []*models.User) []dto.User {
-	registeredByIDs := make([]int64, 0, len(users))
-	for _, user := range users {
-		if user.RegisteredByID != nil {
-			registeredByIDs = append(registeredByIDs, *user.RegisteredByID)
-		}
-	}
-
-	registeredBy := make(map[int64]*models.User, len(registeredByIDs))
-	if len(registeredByIDs) > 0 {
-		employees, err := q.User.WithContext(context.Background()).Where(q.User.ID.In(registeredByIDs...)).Find()
-		if err == nil {
-			for _, employee := range employees {
-				registeredBy[employee.ID] = employee
-			}
-		}
-	}
-
-	result := make([]dto.User, 0, len(users))
-	for _, user := range users {
-		response := dto.User{User: *user}
-		if user.RegisteredByID != nil {
-			response.RegisteredBy = registeredBy[*user.RegisteredByID]
-		}
-		result = append(result, response)
-	}
-	return result
 }
