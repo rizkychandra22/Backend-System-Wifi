@@ -97,7 +97,7 @@ func GetAllowance(c *gin.Context) {
 
 	// Jika employee, hanya boleh lihat jika global atau milik sendiri
 	if userRole == string(database.RoleEmployee) {
-		if allowance.TargetType == "personal" && (allowance.UserID == nil || *allowance.UserID != userID) {
+		if allowance.TargetType == "personal" && (allowance.UserID == nil || *allowance.UserID != int64(userID)) {
 			c.JSON(http.StatusForbidden, gin.H{"error": "Akses ditolak"})
 			return
 		}

@@ -102,7 +102,7 @@ func GetOvertime(c *gin.Context) {
 	userIDVal, _ := c.Get("userID")
 	userID := uint(userIDVal.(float64))
 
-	if userRole != string(database.RoleAdmin) && overtime.UserID != userID {
+	if userRole != string(database.RoleAdmin) && overtime.UserID != int64(userID) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "Anda tidak berhak melihat data ini"})
 		return
 	}
@@ -171,7 +171,7 @@ func DeleteOvertime(c *gin.Context) {
 			return
 		}
 
-		if overtime.UserID != userID {
+		if overtime.UserID != int64(userID) {
 			c.JSON(http.StatusForbidden, gin.H{"error": "Anda tidak berhak menghapus data ini"})
 			return
 		}

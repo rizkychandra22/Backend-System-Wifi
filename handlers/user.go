@@ -11,10 +11,10 @@ import (
 // Create User (Admin only)
 func CreateUser(c *gin.Context) {
 	var input struct {
-		Name    string      	`json:"name" binding:"required"`
-		Phone   string      	`json:"phone" binding:"required"`
-		Role    database.Role 	`json:"role" binding:"required"`
-		Address *string     	`json:"address"`
+		Name    string        `json:"name" binding:"required"`
+		Phone   string        `json:"phone" binding:"required"`
+		Role    database.Role `json:"role" binding:"required"`
+		Address *string       `json:"address"`
 	}
 
 	if err := c.ShouldBindJSON(&input); err != nil {
@@ -98,10 +98,10 @@ func GetUserByID(c *gin.Context) {
 // Update User
 func UpdateUser(c *gin.Context) {
 	var input struct {
-		Name    *string      `json:"name"`
-		Phone   *string      `json:"phone"`
+		Name    *string        `json:"name"`
+		Phone   *string        `json:"phone"`
 		Role    *database.Role `json:"role"`
-		Address *string      `json:"address"`
+		Address *string        `json:"address"`
 	}
 
 	if err := c.ShouldBindJSON(&input); err != nil {
