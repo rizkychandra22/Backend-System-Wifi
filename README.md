@@ -94,24 +94,24 @@ go run .
 
 ## Build dan menjalankan binary lokal
 
-Di Windows, build binary lokal dengan nama `app-main.exe`:
+Di Windows, build binary lokal dengan nama `tmp/build/app-main.exe`:
 
 ```sh
-go build -trimpath -ldflags="-s -w" -o app-main.exe .
+go build -trimpath -ldflags="-s -w" -o tmp/build/app-main.exe .
 ```
 
 Jalankan dari PowerShell:
 
 ```powershell
-.\app-main.exe
+.\tmp\build\app-main.exe
 ```
 
 Di Linux/macOS, gunakan nama tanpa ekstensi:
 
 ```sh
-go build -trimpath -ldflags="-s -w" -o app-main .
+go build -trimpath -ldflags="-s -w" -o tmp/build/app-main .
 chmod +x app-main
-./app-main
+./tmp/build/app-main
 ```
 
 ## Build Linux dari Windows
