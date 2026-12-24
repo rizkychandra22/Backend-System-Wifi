@@ -1,4 +1,4 @@
-package jobs
+package holidayJobsModules
 
 import (
 	"context"
@@ -11,7 +11,11 @@ import (
 	"app-netverse/database/gen/query"
 )
 
-func CheckAutoHoliday() {
+var Holiday = &holiday{}
+
+type holiday struct{}
+
+func (j *holiday) Run() {
 	locWIB, _ := time.LoadLocation("Asia/Jakarta")
 	dateStr := time.Now().In(locWIB).Format("2006-01-02")
 
@@ -19,7 +23,7 @@ func CheckAutoHoliday() {
 	ctx := context.Background()
 
 	count, err := q.Attendance.WithContext(ctx).
-		Where(q.Attendance.Date.Eq(dateStr), q.Attendance.Status.Neq("libur")).
+		Where(q.Attendance.Date.Eq(dateStr), q.Attendance.Status.Neq(constants.AttendanceStatusHoliday)).
 		Count()
 	if err != nil {
 		log.Printf("Gagal memeriksa data absensi untuk auto libur: %v", err)
@@ -51,7 +55,7 @@ func CheckAutoHoliday() {
 				holiday := models.Attendance{
 					UserID: &uid,
 					Date:   dateStr,
-					Status: "libur",
+					Status: constants.AttendanceStatusHoliday,
 					Grade:  &grade,
 				}
 				if err := q.Attendance.WithContext(ctx).Create(&holiday); err != nil {

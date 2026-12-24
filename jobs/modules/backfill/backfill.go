@@ -1,4 +1,4 @@
-package jobs
+package backfillJobsModules
 
 import (
 	"context"
@@ -9,7 +9,11 @@ import (
 	"app-netverse/database/gen/query"
 )
 
-func BackfillRegisteredBy() {
+var Backfill = &backfill{}
+
+type backfill struct{}
+
+func (j *backfill) Run() {
 	q := query.Use(config.DB)
 	ctx := context.Background()
 
