@@ -6,7 +6,6 @@ import (
 	authDtoModules "app-netverse/dto/modules/auth"
 	overtimeDtoModules "app-netverse/dto/modules/overtime"
 	paymentDtoModules "app-netverse/dto/modules/payment"
-	profileDtoModules "app-netverse/dto/modules/profile"
 	subscriptionDtoModules "app-netverse/dto/modules/subscription"
 	userDtoModules "app-netverse/dto/modules/user"
 	packageWifiDtoModules "app-netverse/dto/modules/wifi/package"
@@ -33,7 +32,7 @@ type Allowance = allowanceDtoModules.Allowance
 type AllowanceRequest = allowanceDtoModules.AllowanceRequest
 type Overtime = overtimeDtoModules.Overtime
 type OvertimeRequest = overtimeDtoModules.OvertimeRequest
-type ProfileUpdateRequest = profileDtoModules.ProfileUpdateRequest
-type PasswordUpdateRequest = profileDtoModules.PasswordUpdateRequest
+type ProfileUpdateRequest = userDtoModules.ProfileUpdateRequest
+type PasswordUpdateRequest = userDtoModules.PasswordUpdateRequest
 type WifiPackageCreateRequest = packageWifiDtoModules.WifiPackageCreateRequest
 type WifiPackageUpdateRequest = packageWifiDtoModules.WifiPackageUpdateRequest
