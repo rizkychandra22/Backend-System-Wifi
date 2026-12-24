@@ -1,20 +1,26 @@
 package main
 
 import (
+	"app-netverse/config"
+	"app-netverse/database/gen/models"
+	"app-netverse/jobs"
+	"app-netverse/routers"
 	"log"
 	"net/http"
-	"os"
-	"system-wifi/config"
-	"system-wifi/database/models"
-	"system-wifi/jobs"
-	"system-wifi/routes"
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 )
 
 func main() {
-	db := config.ConnectDatabase()
+	appConfig, err := config.LoadAppConfig()
+	if err != nil {
+		log.Fatalf("Konfigurasi aplikasi tidak valid: %v", err)
+	}
+	db, err := config.ConnectDatabase(appConfig.Database)
+	if err != nil {
+		log.Fatal(err)
+	}
 	if _, err := config.JWTSecret(); err != nil {
 		log.Fatalf("Konfigurasi JWT tidak valid: %v", err)
 	}
@@ -35,8 +41,8 @@ func main() {
 	}
 	log.Println("Migrasi database berhasil")
 
-	jobs.StartAttendanceScheduler()
-	jobs.BackfillRegisteredBy()
+	jobs.AttendanceScheduler.Start()
+	jobs.Backfill.Run()
 
 	r := gin.Default()
 
@@ -47,15 +53,7 @@ func main() {
 	r.Use(cors.New(corsConfig))
 
 	// Setup Routes
-	routes.SetupAuthRoutes(r)
-	routes.SetupUserRoutes(r)
-	routes.SetupAttendanceRoutes(r)
-	routes.SetupCustomerRoutes(r)
-	routes.SetupWifiPackageRoutes(r)
-	routes.SetupPaymentRoutes(r)
-	routes.SetupOvertimeRoutes(r)
-	routes.SetupSubscriptionRoutes(r)
-	routes.SetupAllowanceRoutes(r)
+	routers.SetupRouters(r)
 
 	r.GET("/api/health", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{
@@ -64,7 +62,7 @@ func main() {
 		})
 	})
 
-	port := os.Getenv("PORT")
+	port := appConfig.Port
 	if port == "" {
 		log.Fatal("PORT not configured in environment")
 	}
