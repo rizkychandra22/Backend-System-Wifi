@@ -55,8 +55,8 @@ func run(args []string) error {
 	defer sqlDB.Close()
 
 	g := gen.NewGenerator(gen.Config{
-		OutPath:           filepath.Join("database", "query"),
-		ModelPkgPath:      filepath.Join("database", "models"),
+		OutPath:           filepath.Join("database", "gen", "query"),
+		ModelPkgPath:      filepath.Join("database", "gen", "models"),
 		Mode:              gen.WithDefaultQuery | gen.WithQueryInterface,
 		FieldNullable:     true,
 		FieldWithIndexTag: true,

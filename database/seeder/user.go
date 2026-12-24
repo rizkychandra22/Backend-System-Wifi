@@ -1,7 +1,7 @@
 package seeder
 
 import (
-	"system-wifi/database/models"
+	"system-wifi/database/gen/models"
 	"log"
 	"os"
 
