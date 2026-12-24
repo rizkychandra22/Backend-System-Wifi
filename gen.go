@@ -64,9 +64,11 @@ func run(args []string) error {
 	})
 	g.UseDB(db)
 
+	generatedModels := make([]interface{}, 0, len(tables))
 	for _, table := range tables {
-		g.GenerateModel(table)
+		generatedModels = append(generatedModels, g.GenerateModel(table))
 	}
+	g.ApplyBasic(generatedModels...)
 	g.Execute()
 	return nil
 }
