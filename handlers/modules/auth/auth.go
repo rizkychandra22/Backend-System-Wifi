@@ -1,19 +1,20 @@
-package handlers
+package authHandlersModules
 
 import (
+	"app-netverse/dto"
 	"app-netverse/services"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
 )
 
+var AuthHandlers = &authHandlers{}
+
+type authHandlers struct{}
+
 // Login function for all users (using phone number)
-func Login(c *gin.Context) {
-	var input struct {
-		Phone    string  `json:"phone" binding:"required"`
-		Password *string `json:"password"`
-		DeviceID string  `json:"device_id" binding:"required"`
-	}
+func (h *authHandlers) Login(c *gin.Context) {
+	var input dto.LoginRequest
 
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})

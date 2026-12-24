@@ -1,4 +1,4 @@
-package handlers
+package customerHandlersModules
 
 import (
 	"app-netverse/constants"
@@ -9,7 +9,11 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func GetCustomerSubscription(c *gin.Context) {
+var CustomerHandlers = &customerHandlers{}
+
+type customerHandlers struct{}
+
+func (h *customerHandlers) GetCustomerSubscription(c *gin.Context) {
 	customerID := c.Param("id")
 
 	userRoleClaim, exists := c.Get("userRole")

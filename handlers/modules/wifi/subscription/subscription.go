@@ -1,24 +1,21 @@
-package handlers
+package subscriptionWifiHandlersModules
 
 import (
 	"app-netverse/constants"
+	"app-netverse/dto"
 	"app-netverse/services"
 	"fmt"
 	"net/http"
-	"time"
 
 	"github.com/gin-gonic/gin"
 )
 
-func CreateOrUpdateSubscription(c *gin.Context) {
-	var input struct {
-		CustomerID    uint      `json:"customer_id" binding:"required"`
-		WifiPackageID uint      `json:"wifi_package_id" binding:"required"`
-		BillingDay    int       `json:"billing_day" binding:"required,min=1,max=31"`
-		NextDueDate   time.Time `json:"next_due_date" binding:"required"`
-		Status        string    `json:"status"`
-	}
+var SubscriptionWifiHandler = &subscriptionWifiHandlers{}
 
+type subscriptionWifiHandlers struct{}
+
+func (h *subscriptionWifiHandlers) CreateOrUpdateSubscription(c *gin.Context) {
+	var input dto.SubscriptionUpsertRequest
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -50,7 +47,7 @@ func CreateOrUpdateSubscription(c *gin.Context) {
 	})
 }
 
-func GetMySubscription(c *gin.Context) {
+func (h *subscriptionWifiHandlers) GetMySubscription(c *gin.Context) {
 	userIDClaim, exists := c.Get("userID")
 	if !exists {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
@@ -65,10 +62,8 @@ func GetMySubscription(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": subscription})
 }
 
-func StartMySubscription(c *gin.Context) {
-	var input struct {
-		WifiPackageID uint `json:"wifi_package_id" binding:"required"`
-	}
+func (h *subscriptionWifiHandlers) StartMySubscription(c *gin.Context) {
+	var input dto.SubscriptionStartRequest
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Paket WiFi wajib dipilih"})
 		return
@@ -88,7 +83,7 @@ func StartMySubscription(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"message": "Langganan berhasil dimulai", "data": subscription})
 }
 
-func CancelMySubscription(c *gin.Context) {
+func (h *subscriptionWifiHandlers) CancelMySubscription(c *gin.Context) {
 	userIDClaim, exists := c.Get("userID")
 	if !exists {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
@@ -103,7 +98,7 @@ func CancelMySubscription(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Langganan berhasil dihentikan", "data": subscription})
 }
 
-func GetSubscriptionByCustomerID(c *gin.Context) {
+func (h *subscriptionWifiHandlers) GetSubscriptionByCustomerID(c *gin.Context) {
 	customerID := c.Param("id")
 
 	userRoleClaim, exists := c.Get("userRole")
@@ -137,7 +132,7 @@ func GetSubscriptionByCustomerID(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": subscription})
 }
 
-func GetAllSubscriptions(c *gin.Context) {
+func (h *subscriptionWifiHandlers) GetAllSubscriptions(c *gin.Context) {
 	// Hanya Admin dan Karyawan yang boleh melihat semua subscription
 	userRoleClaim, exists := c.Get("userRole")
 	if !exists {
@@ -159,7 +154,7 @@ func GetAllSubscriptions(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": subscriptions})
 }
 
-func DeleteSubscription(c *gin.Context) {
+func (h *subscriptionWifiHandlers) DeleteSubscription(c *gin.Context) {
 	id := c.Param("id")
 
 	userRoleClaim, exists := c.Get("userRole")

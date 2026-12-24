@@ -1,7 +1,8 @@
-package handlers
+package paymentWifiHandlersModules
 
 import (
 	"app-netverse/constants"
+	"app-netverse/dto"
 	"app-netverse/services"
 	"app-netverse/utils"
 	"fmt"
@@ -11,12 +12,12 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func CreatePayment(c *gin.Context) {
-	var input struct {
-		CustomerID    uint   `json:"customer_id" binding:"required"`
-		WifiPackageID uint   `json:"wifi_package_id" binding:"required"`
-		PaymentMethod string `json:"payment_method" binding:"required"`
-	}
+var PaymentWifiHandler = &paymentWifiHandlers{}
+
+type paymentWifiHandlers struct{}
+
+func (h *paymentWifiHandlers) CreatePayment(c *gin.Context) {
+	var input dto.PaymentCreateRequest
 
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -35,7 +36,7 @@ func CreatePayment(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"message": "Pembayaran berhasil dicatat", "data": payment})
 }
 
-func GetCurrentBill(c *gin.Context) {
+func (h *paymentWifiHandlers) GetCurrentBill(c *gin.Context) {
 	userIDClaim, exists := c.Get("userID")
 	if !exists {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
@@ -50,7 +51,7 @@ func GetCurrentBill(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": bill})
 }
 
-func CreatePaymentSubmission(c *gin.Context) {
+func (h *paymentWifiHandlers) CreatePaymentSubmission(c *gin.Context) {
 	userIDClaim, exists := c.Get("userID")
 	if !exists {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
@@ -89,7 +90,7 @@ func CreatePaymentSubmission(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"message": "Bukti pembayaran berhasil dikirim untuk diperiksa", "data": submission})
 }
 
-func GetPaymentSubmissions(c *gin.Context) {
+func (h *paymentWifiHandlers) GetPaymentSubmissions(c *gin.Context) {
 	userIDClaim, userExists := c.Get("userID")
 	userRoleClaim, roleExists := c.Get("userRole")
 	if !userExists || !roleExists {
@@ -104,7 +105,7 @@ func GetPaymentSubmissions(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": submissions})
 }
 
-func GetPaymentSubmissionProof(c *gin.Context) {
+func (h *paymentWifiHandlers) GetPaymentSubmissionProof(c *gin.Context) {
 	userIDClaim, userExists := c.Get("userID")
 	userRoleClaim, roleExists := c.Get("userRole")
 	if !userExists || !roleExists {
@@ -132,11 +133,8 @@ func GetPaymentSubmissionProof(c *gin.Context) {
 	c.File(absolutePath)
 }
 
-func ReviewPaymentSubmission(c *gin.Context) {
-	var input struct {
-		Status          string `json:"status" binding:"required"`
-		RejectionReason string `json:"rejection_reason"`
-	}
+func (h *paymentWifiHandlers) ReviewPaymentSubmission(c *gin.Context) {
+	var input dto.PaymentReviewRequest
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Status review wajib diisi"})
 		return
@@ -161,7 +159,7 @@ func ReviewPaymentSubmission(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Pengajuan pembayaran berhasil diproses", "data": submission})
 }
 
-func GetCustomerPayments(c *gin.Context) {
+func (h *paymentWifiHandlers) GetCustomerPayments(c *gin.Context) {
 	userRoleClaim, exists := c.Get("userRole")
 	if !exists {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
@@ -188,7 +186,7 @@ func GetCustomerPayments(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": payments})
 }
 
-func GetAllPayments(c *gin.Context) {
+func (h *paymentWifiHandlers) GetAllPayments(c *gin.Context) {
 	payments, appErr := services.GetAllPayments()
 	if appErr != nil {
 		c.JSON(appErr.StatusCode, gin.H{"error": appErr.Message})
@@ -198,12 +196,8 @@ func GetAllPayments(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": payments})
 }
 
-func UpdatePayment(c *gin.Context) {
-	var input struct {
-		CustomerID    uint   `json:"customer_id" binding:"required"`
-		WifiPackageID uint   `json:"wifi_package_id" binding:"required"`
-		PaymentMethod string `json:"payment_method" binding:"required"`
-	}
+func (h *paymentWifiHandlers) UpdatePayment(c *gin.Context) {
+	var input dto.PaymentUpdateRequest
 
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -220,7 +214,7 @@ func UpdatePayment(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Pembayaran berhasil diperbarui", "data": payment})
 }
 
-func DeletePayment(c *gin.Context) {
+func (h *paymentWifiHandlers) DeletePayment(c *gin.Context) {
 	paymentID := c.Param("id")
 	appErr := services.DeletePayment(paymentID)
 	if appErr != nil {

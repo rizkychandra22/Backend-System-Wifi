@@ -1,14 +1,19 @@
-package handlers
+package profileHandlersModules
 
 import (
+	"app-netverse/dto"
 	"app-netverse/services"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
 )
 
+var ProfileHandlers = &profileHandlers{}
+
+type profileHandlers struct{}
+
 // UpdateProfile allows a user to update their own profile
-func UpdateProfile(c *gin.Context) {
+func (h *profileHandlers) UpdateProfile(c *gin.Context) {
 	// Get user ID from JWT context (set by auth middleware)
 	userID, exists := c.Get("userID")
 	if !exists {
@@ -16,11 +21,7 @@ func UpdateProfile(c *gin.Context) {
 		return
 	}
 
-	var input struct {
-		Name    *string `json:"name"`
-		Phone   *string `json:"phone"`
-		Address *string `json:"address"`
-	}
+	var input dto.ProfileUpdateRequest
 
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -39,17 +40,14 @@ func UpdateProfile(c *gin.Context) {
 	})
 }
 
-func UpdatePassword(c *gin.Context) {
+func (h *profileHandlers) UpdatePassword(c *gin.Context) {
 	userID, exists := c.Get("userID")
 	if !exists {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
 		return
 	}
 
-	var input struct {
-		OldPassword string `json:"old_password" binding:"required"`
-		NewPassword string `json:"new_password" binding:"required"`
-	}
+	var input dto.PasswordUpdateRequest
 
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})

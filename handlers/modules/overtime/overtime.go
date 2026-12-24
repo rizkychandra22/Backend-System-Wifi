@@ -1,8 +1,9 @@
-package handlers
+package overtimeHandlersModules
 
 import (
 	"app-netverse/config"
 	"app-netverse/constants"
+	"app-netverse/dto"
 	"app-netverse/services"
 	"net/http"
 	"time"
@@ -10,17 +11,12 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-type OvertimeInput struct {
-	UserID      uint   `json:"user_id"`
-	Title       string `json:"title" binding:"required"`
-	Description string `json:"description" binding:"required"`
-	Date        string `json:"date" binding:"required"`       // format: YYYY-MM-DD
-	StartTime   string `json:"start_time" binding:"required"` // format: HH:mm
-	EndTime     string `json:"end_time" binding:"required"`   // format: HH:mm
-}
+var OvertimeHandlers = &overtimeHandlers{}
 
-func CreateOvertime(c *gin.Context) {
-	var input OvertimeInput
+type overtimeHandlers struct{}
+
+func (h *overtimeHandlers) CreateOvertime(c *gin.Context) {
+	var input dto.OvertimeRequest
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Input tidak valid"})
 		return
@@ -66,7 +62,7 @@ func CreateOvertime(c *gin.Context) {
 	})
 }
 
-func GetOvertimes(c *gin.Context) {
+func (h *overtimeHandlers) GetOvertimes(c *gin.Context) {
 	userRole, _ := c.Get("userRole")
 	userIDVal, _ := c.Get("userID")
 	userID := uint(userIDVal.(float64))
@@ -89,7 +85,7 @@ func GetOvertimes(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": overtimes})
 }
 
-func GetOvertime(c *gin.Context) {
+func (h *overtimeHandlers) GetOvertime(c *gin.Context) {
 	id := c.Param("id")
 	overtime, appErr := services.GetOvertimeByID(id)
 	if appErr != nil {
@@ -112,7 +108,7 @@ func GetOvertime(c *gin.Context) {
 	})
 }
 
-func UpdateOvertime(c *gin.Context) {
+func (h *overtimeHandlers) UpdateOvertime(c *gin.Context) {
 	userRole, _ := c.Get("userRole")
 	if userRole != string(constants.RoleAdmin) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "Hanya admin yang dapat mengedit data lembur secara bebas"})
@@ -120,7 +116,7 @@ func UpdateOvertime(c *gin.Context) {
 	}
 
 	id := c.Param("id")
-	var input OvertimeInput
+	var input dto.OvertimeRequest
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Input tidak valid"})
 		return
@@ -156,7 +152,7 @@ func UpdateOvertime(c *gin.Context) {
 	})
 }
 
-func DeleteOvertime(c *gin.Context) {
+func (h *overtimeHandlers) DeleteOvertime(c *gin.Context) {
 	id := c.Param("id")
 
 	// Cek kepemilikan jika karyawan

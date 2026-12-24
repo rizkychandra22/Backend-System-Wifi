@@ -1,17 +1,19 @@
-package handlers
+package packageWifiHandlersModules
 
 import (
+	"app-netverse/dto"
 	"app-netverse/services"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
 )
 
-func CreateWifiPackage(c *gin.Context) {
-	var input struct {
-		Name  string  `json:"name" binding:"required"`
-		Price float64 `json:"price" binding:"required"`
-	}
+var PackageWifiHandler = &packageWifiHandlers{}
+
+type packageWifiHandlers struct{}
+
+func (h *packageWifiHandlers) CreateWifiPackage(c *gin.Context) {
+	var input dto.WifiPackageCreateRequest
 
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -27,7 +29,7 @@ func CreateWifiPackage(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"message": "Layanan WiFi berhasil dibuat", "data": ws})
 }
 
-func GetWifiPackages(c *gin.Context) {
+func (h *packageWifiHandlers) GetWifiPackages(c *gin.Context) {
 	ws, appErr := services.GetWifiPackages()
 	if appErr != nil {
 		c.JSON(appErr.StatusCode, gin.H{"error": appErr.Message})
@@ -37,11 +39,8 @@ func GetWifiPackages(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": ws})
 }
 
-func UpdateWifiPackage(c *gin.Context) {
-	var input struct {
-		Name  *string  `json:"name"`
-		Price *float64 `json:"price"`
-	}
+func (h *packageWifiHandlers) UpdateWifiPackage(c *gin.Context) {
+	var input dto.WifiPackageUpdateRequest
 
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -57,7 +56,7 @@ func UpdateWifiPackage(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Layanan WiFi berhasil diperbarui", "data": ws})
 }
 
-func DeleteWifiPackage(c *gin.Context) {
+func (h *packageWifiHandlers) DeleteWifiPackage(c *gin.Context) {
 	appErr := services.DeleteWifiPackage(c.Param("id"))
 	if appErr != nil {
 		c.JSON(appErr.StatusCode, gin.H{"error": appErr.Message})

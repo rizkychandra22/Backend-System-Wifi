@@ -1,21 +1,21 @@
-package handlers
+package userHandlersModules
 
 import (
 	"app-netverse/constants"
+	"app-netverse/dto"
 	"app-netverse/services"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
 )
 
+var UserHandler = &userHandlers{}
+
+type userHandlers struct{}
+
 // Create User (Admin only)
-func CreateUser(c *gin.Context) {
-	var input struct {
-		Name    string         `json:"name" binding:"required"`
-		Phone   string         `json:"phone" binding:"required"`
-		Role    constants.Role `json:"role" binding:"required"`
-		Address *string        `json:"address"`
-	}
+func (h *userHandlers) CreateUser(c *gin.Context) {
+	var input dto.UserCreateRequest
 
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -42,7 +42,7 @@ func CreateUser(c *gin.Context) {
 }
 
 // Get all users
-func GetUsers(c *gin.Context) {
+func (h *userHandlers) GetUsers(c *gin.Context) {
 	userRoleClaim, _ := c.Get("userRole")
 	userRole := userRoleClaim.(string)
 
@@ -63,7 +63,7 @@ func GetUsers(c *gin.Context) {
 }
 
 // Get admin contact
-func GetAdminContact(c *gin.Context) {
+func (h *userHandlers) GetAdminContact(c *gin.Context) {
 	admin, appErr := services.GetAdminContact()
 	if appErr != nil {
 		c.JSON(appErr.StatusCode, gin.H{"error": appErr.Message})
@@ -75,7 +75,7 @@ func GetAdminContact(c *gin.Context) {
 }
 
 // Get user by ID
-func GetUserByID(c *gin.Context) {
+func (h *userHandlers) GetUserByID(c *gin.Context) {
 	userRoleClaim, _ := c.Get("userRole")
 	userRole := userRoleClaim.(string)
 
@@ -96,13 +96,8 @@ func GetUserByID(c *gin.Context) {
 }
 
 // Update User
-func UpdateUser(c *gin.Context) {
-	var input struct {
-		Name    *string         `json:"name"`
-		Phone   *string         `json:"phone"`
-		Role    *constants.Role `json:"role"`
-		Address *string         `json:"address"`
-	}
+func (h *userHandlers) UpdateUser(c *gin.Context) {
+	var input dto.UserUpdateRequest
 
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -133,7 +128,7 @@ func UpdateUser(c *gin.Context) {
 }
 
 // Delete User
-func DeleteUser(c *gin.Context) {
+func (h *userHandlers) DeleteUser(c *gin.Context) {
 	appErr := services.DeleteUser(c.Param("id"))
 	if appErr != nil {
 		c.JSON(appErr.StatusCode, gin.H{"error": appErr.Message})
@@ -144,7 +139,7 @@ func DeleteUser(c *gin.Context) {
 }
 
 // Reset User IP (Admin only) - Digunakan jika device pengguna hilang/rusak
-func ResetUserIP(c *gin.Context) {
+func (h *userHandlers) ResetUserIP(c *gin.Context) {
 	appErr := services.ResetUserIP(c.Param("id"))
 	if appErr != nil {
 		c.JSON(appErr.StatusCode, gin.H{"error": appErr.Message})
