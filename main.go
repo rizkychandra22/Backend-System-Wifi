@@ -14,7 +14,7 @@ import (
 )
 
 func main() {
-	app, err := bootstrap.Initialize()
+	app, err := bootstrap.InitializeApp()
 	if err != nil {
 		log.Fatal(err)
 	}

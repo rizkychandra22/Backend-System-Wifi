@@ -15,7 +15,7 @@ type App struct {
 }
 
 // Initialize loads application settings and validates required startup dependencies.
-func Initialize() (*App, error) {
+func InitializeApp() (*App, error) {
 	appConfig, err := config.LoadAppConfig()
 	if err != nil {
 		return nil, fmt.Errorf("konfigurasi aplikasi tidak valid: %w", err)
