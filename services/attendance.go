@@ -1,14 +1,19 @@
 package services
 
 import (
+	"context"
 	"errors"
 	"math"
 	"net/http"
 	"strings"
-	"system-wifi/config"
-	"system-wifi/database/models"
-	"system-wifi/utils"
 	"time"
+
+	"app-netverse/config"
+	"app-netverse/database"
+	"app-netverse/database/gen/models"
+	"app-netverse/database/gen/query"
+	"app-netverse/dto/modules"
+	"app-netverse/utils"
 
 	"gorm.io/gorm"
 )
@@ -62,14 +67,16 @@ func ClockIn(userID float64, lat, lng float64) (*models.Attendance, *utils.AppEr
 	dateStr := now.Format("2006-01-02")
 
 	// Cek apakah hari ini libur otomatis
-	var checkHoliday models.Attendance
-	if err := config.DB.Where("date = ? AND status = ?", dateStr, models.StatusLibur).First(&checkHoliday).Error; err == nil {
+	q := query.Use(config.DB)
+	ctx := context.Background()
+	if _, err := q.Attendance.WithContext(ctx).
+		Where(q.Attendance.Date.Eq(dateStr), q.Attendance.Status.Eq(database.AttendanceStatusHoliday)).First(); err == nil {
 		return nil, utils.NewAppError(http.StatusForbidden, "Hari ini sudah dinyatakan libur karena tidak ada yang absen masuk hingga jam 12:00")
 	}
 
 	// Cek apakah sudah absen hari ini
-	var existing models.Attendance
-	if err := config.DB.Where("user_id = ? AND date = ?", userID, dateStr).First(&existing).Error; err == nil {
+	if _, err := q.Attendance.WithContext(ctx).
+		Where(q.Attendance.UserID.Eq(int64(userID)), q.Attendance.Date.Eq(dateStr)).First(); err == nil {
 		return nil, utils.NewAppError(http.StatusConflict, "Anda sudah melakukan absen hari ini")
 	}
 
@@ -105,18 +112,19 @@ func ClockIn(userID float64, lat, lng float64) (*models.Attendance, *utils.AppEr
 		grade = "Terlambat"
 	}
 
-	uid := uint(userID)
+	uid := int64(userID)
+	gradeValue := grade
 	attendance := models.Attendance{
 		UserID:     &uid,
 		Date:       dateStr,
 		ClockIn:    &now,
-		Grade:      grade,
+		Grade:      &gradeValue,
 		ClockInLat: &lat,
 		ClockInLng: &lng,
-		Status:     models.StatusProses,
+		Status:     database.AttendanceStatusProcess,
 	}
 
-	if err := config.DB.Create(&attendance).Error; err != nil {
+	if err := q.Attendance.WithContext(ctx).Create(&attendance); err != nil {
 		errLower := strings.ToLower(err.Error())
 		if strings.Contains(errLower, "duplicate") || strings.Contains(errLower, "unique") {
 			return nil, utils.NewAppError(http.StatusConflict, "Anda sudah melakukan absen hari ini")
@@ -135,8 +143,10 @@ func ClockOut(userID float64, lat, lng float64) (*models.Attendance, *utils.AppE
 	now := time.Now().In(locWIB)
 	dateStr := now.Format("2006-01-02")
 
-	var attendance models.Attendance
-	if err := config.DB.Where("user_id = ? AND date = ? AND status = ?", userID, dateStr, models.StatusProses).First(&attendance).Error; err != nil {
+	q := query.Use(config.DB)
+	attendance, err := q.Attendance.WithContext(context.Background()).
+		Where(q.Attendance.UserID.Eq(int64(userID)), q.Attendance.Date.Eq(dateStr), q.Attendance.Status.Eq(database.AttendanceStatusProcess)).First()
+	if err != nil {
 		return nil, utils.NewAppError(http.StatusNotFound, "Anda belum melakukan absen masuk hari ini")
 	}
 
@@ -168,27 +178,28 @@ func ClockOut(userID float64, lat, lng float64) (*models.Attendance, *utils.AppE
 	attendance.ClockOut = &now
 	attendance.ClockOutLat = &lat
 	attendance.ClockOutLng = &lng
-	attendance.Status = models.StatusHadir
+	attendance.Status = database.AttendanceStatusPresent
 
-	if err := config.DB.Save(&attendance).Error; err != nil {
+	if err := q.Attendance.WithContext(context.Background()).Save(attendance); err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mencatat absen keluar")
 	}
 
-	return &attendance, nil
+	return attendance, nil
 }
 
 func RequestIzin(userID float64, notes string) (*models.Attendance, *utils.AppError) {
 	now := time.Now().In(locWIB)
 	dateStr := now.Format("2006-01-02")
 
-	var existing models.Attendance
-	err := config.DB.Where("user_id = ? AND date = ?", userID, dateStr).First(&existing).Error
+	q := query.Use(config.DB)
+	existing, err := q.Attendance.WithContext(context.Background()).
+		Where(q.Attendance.UserID.Eq(int64(userID)), q.Attendance.Date.Eq(dateStr)).First()
 
-	uid := uint(userID)
+	uid := int64(userID)
 
 	if err == nil {
 		// Mid-day izin (Sudah absen masuk)
-		if existing.Status != models.StatusProses {
+		if existing.Status != database.AttendanceStatusProcess {
 			return nil, utils.NewAppError(http.StatusConflict, "Status absen tidak valid untuk mengajukan izin (sudah selesai atau libur)")
 		}
 
@@ -197,7 +208,7 @@ func RequestIzin(userID float64, notes string) (*models.Attendance, *utils.AppEr
 			return nil, utils.NewAppError(http.StatusForbidden, "Izin setengah hari (Halfday) hanya dapat diajukan setelah batas jam 12:00 siang.")
 		}
 
-		existing.Status = models.StatusIzin
+		existing.Status = database.AttendanceStatusLeave
 		existing.ClockOut = &now
 		if existing.Notes == nil || *existing.Notes == "" {
 			existing.Notes = &notes
@@ -206,11 +217,14 @@ func RequestIzin(userID float64, notes string) (*models.Attendance, *utils.AppEr
 			existing.Notes = &updatedNotes
 		}
 
-		if err := config.DB.Save(&existing).Error; err != nil {
+		if err := q.Attendance.WithContext(context.Background()).Save(existing); err != nil {
 			return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mengupdate status menjadi izin")
 		}
-		return &existing, nil
+		return existing, nil
 	} else {
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal memeriksa data absensi")
+		}
 		// Izin sebelum absen masuk (Harus sebelum 12:00)
 		time1200 := time.Date(now.Year(), now.Month(), now.Day(), 12, 0, 0, 0, locWIB)
 		if now.After(time1200) {
@@ -220,11 +234,11 @@ func RequestIzin(userID float64, notes string) (*models.Attendance, *utils.AppEr
 		attendance := models.Attendance{
 			UserID: &uid,
 			Date:   dateStr,
-			Status: models.StatusIzin,
+			Status: database.AttendanceStatusLeave,
 			Notes:  &notes,
 		}
 
-		if err := config.DB.Create(&attendance).Error; err != nil {
+		if err := q.Attendance.WithContext(context.Background()).Create(&attendance); err != nil {
 			return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mengajukan izin")
 		}
 		return &attendance, nil
@@ -233,44 +247,72 @@ func RequestIzin(userID float64, notes string) (*models.Attendance, *utils.AppEr
 
 func GetTodayAttendance(userID float64) (*models.Attendance, *utils.AppError) {
 	dateStr := time.Now().In(locWIB).Format("2006-01-02")
-
-	var attendance models.Attendance
-	if err := config.DB.Where("user_id = ? AND date = ?", userID, dateStr).First(&attendance).Error; err != nil {
+	q := query.Use(config.DB)
+	attendance, err := q.Attendance.WithContext(context.Background()).
+		Where(q.Attendance.UserID.Eq(int64(userID)), q.Attendance.Date.Eq(dateStr)).First()
+	if err != nil {
 		return nil, nil // Belum absen, tidak error tapi kosong
 	}
-
-	return &attendance, nil
+	return attendance, nil
 }
 
 func GetAttendanceHistory(userID float64) ([]models.Attendance, *utils.AppError) {
-	var history []models.Attendance
-	if err := config.DB.Where("user_id = ?", userID).Order("date DESC").Find(&history).Error; err != nil {
+	q := query.Use(config.DB)
+	history, err := q.Attendance.WithContext(context.Background()).
+		Where(q.Attendance.UserID.Eq(int64(userID))).Order(q.Attendance.Date.Desc()).Find()
+	if err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mengambil riwayat absen")
 	}
-	return history, nil
+	result := make([]models.Attendance, 0, len(history))
+	for _, attendance := range history {
+		result = append(result, *attendance)
+	}
+	return result, nil
 }
 
-func GetAllAttendance() ([]models.Attendance, *utils.AppError) {
-	var records []models.Attendance
-	if err := config.DB.Joins("JOIN users ON users.id = attendances.user_id").
-		Where("users.role = ?", models.RoleEmployee).
-		Preload("User").Order("date DESC").Find(&records).Error; err != nil {
+func GetAllAttendance() ([]modules.Attendance, *utils.AppError) {
+	q := query.Use(config.DB)
+	users, err := q.User.WithContext(context.Background()).Where(q.User.Role.Eq(string(database.RoleEmployee))).Find()
+	if err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mengambil data absen")
 	}
-	return records, nil
+	userIDs := make([]int64, 0, len(users))
+	usersByID := make(map[int64]*models.User, len(users))
+	for _, user := range users {
+		userIDs = append(userIDs, user.ID)
+		usersByID[user.ID] = user
+	}
+	if len(userIDs) == 0 {
+		return []modules.Attendance{}, nil
+	}
+
+	attendances, err := q.Attendance.WithContext(context.Background()).
+		Where(q.Attendance.UserID.In(userIDs...)).Order(q.Attendance.Date.Desc()).Find()
+	if err != nil {
+		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mengambil data absen")
+	}
+	result := make([]modules.Attendance, 0, len(attendances))
+	for _, attendance := range attendances {
+		var user *models.User
+		if attendance.UserID != nil {
+			user = usersByID[*attendance.UserID]
+		}
+		result = append(result, modules.Attendance{Attendance: *attendance, User: user})
+	}
+	return result, nil
 }
 
 type CreateManualAttendanceInput struct {
-	UserID   uint                     `json:"user_id" binding:"required"`
-	Date     string                   `json:"date" binding:"required"`
-	ClockIn  *string                  `json:"clock_in"`
-	ClockOut *string                  `json:"clock_out"`
-	Grade    *string                  `json:"grade"`
-	Status   *models.AttendanceStatus `json:"status"`
-	Notes    *string                  `json:"notes"`
+	UserID   uint    `json:"user_id" binding:"required"`
+	Date     string  `json:"date" binding:"required"`
+	ClockIn  *string `json:"clock_in"`
+	ClockOut *string `json:"clock_out"`
+	Grade    *string `json:"grade"`
+	Status   *string `json:"status"`
+	Notes    *string `json:"notes"`
 }
 
-func CreateManualAttendance(input CreateManualAttendanceInput) (*models.Attendance, *utils.AppError) {
+func CreateManualAttendance(input CreateManualAttendanceInput) (*modules.Attendance, *utils.AppError) {
 	dateValue := strings.TrimSpace(input.Date)
 	attendanceDate, err := time.ParseInLocation("2006-01-02", dateValue, locWIB)
 	if err != nil || attendanceDate.Format("2006-01-02") != dateValue {
@@ -282,18 +324,19 @@ func CreateManualAttendance(input CreateManualAttendanceInput) (*models.Attendan
 		return nil, utils.NewAppError(http.StatusBadRequest, "Tanggal absensi manual tidak boleh di masa depan")
 	}
 
-	var employee models.User
-	if err := config.DB.Where("id = ? AND role = ?", input.UserID, models.RoleEmployee).First(&employee).Error; err != nil {
+	q := query.Use(config.DB)
+	employee, err := q.User.WithContext(context.Background()).
+		Where(q.User.ID.Eq(databaseIDFromUint(input.UserID)), q.User.Role.Eq(string(database.RoleEmployee))).First()
+	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, utils.NewAppError(http.StatusNotFound, "Karyawan tidak ditemukan")
 		}
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal memeriksa data karyawan")
 	}
 
-	var existingCount int64
-	if err := config.DB.Model(&models.Attendance{}).
-		Where("user_id = ? AND date = ?", input.UserID, dateValue).
-		Count(&existingCount).Error; err != nil {
+	existingCount, err := q.Attendance.WithContext(context.Background()).
+		Where(q.Attendance.UserID.Eq(databaseIDFromUint(input.UserID)), q.Attendance.Date.Eq(dateValue)).Count()
+	if err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal memeriksa data absensi")
 	}
 	if existingCount > 0 {
@@ -315,25 +358,25 @@ func CreateManualAttendance(input CreateManualAttendanceInput) (*models.Attendan
 		return nil, utils.NewAppError(http.StatusBadRequest, "Jam keluar harus setelah jam masuk")
 	}
 
-	status := models.StatusProses
+	status := database.AttendanceStatusProcess
 	if input.Status != nil && strings.TrimSpace(string(*input.Status)) != "" {
-		status = models.AttendanceStatus(strings.TrimSpace(string(*input.Status)))
+		status = strings.TrimSpace(*input.Status)
 	} else if clockIn != nil && clockOut != nil {
-		status = models.StatusHadir
+		status = database.AttendanceStatusPresent
 	} else if clockIn == nil {
 		return nil, utils.NewAppError(http.StatusBadRequest, "Status wajib diisi jika jam masuk tidak tersedia")
 	}
 
 	switch status {
-	case models.StatusHadir:
+	case database.AttendanceStatusPresent:
 		if clockIn == nil || clockOut == nil {
 			return nil, utils.NewAppError(http.StatusBadRequest, "Status Hadir memerlukan jam masuk dan jam keluar")
 		}
-	case models.StatusProses:
+	case database.AttendanceStatusProcess:
 		if clockIn == nil || clockOut != nil {
 			return nil, utils.NewAppError(http.StatusBadRequest, "Status Proses memerlukan jam masuk tanpa jam keluar")
 		}
-	case models.StatusIzin:
+	case database.AttendanceStatusLeave:
 		// Izin dapat dicatat tanpa jam, atau sebagai izin setengah hari dengan jam.
 	default:
 		return nil, utils.NewAppError(http.StatusBadRequest, "Status absensi harus Hadir, Proses, atau Izin")
@@ -347,16 +390,21 @@ func CreateManualAttendance(input CreateManualAttendanceInput) (*models.Attendan
 		grade = strings.TrimSpace(*input.Grade)
 	}
 
-	attendance := models.Attendance{
-		UserID:   &input.UserID,
+	userID := databaseIDFromUint(input.UserID)
+	var gradeValue *string
+	if grade != "" {
+		gradeValue = &grade
+	}
+	attendance := &models.Attendance{
+		UserID:   &userID,
 		Date:     dateValue,
 		ClockIn:  clockIn,
 		ClockOut: clockOut,
-		Grade:    grade,
+		Grade:    gradeValue,
 		Status:   status,
 		Notes:    input.Notes,
 	}
-	if err := config.DB.Create(&attendance).Error; err != nil {
+	if err := q.Attendance.WithContext(context.Background()).Create(attendance); err != nil {
 		errLower := strings.ToLower(err.Error())
 		if strings.Contains(errLower, "duplicate") || strings.Contains(errLower, "unique") {
 			return nil, utils.NewAppError(http.StatusConflict, "Absensi karyawan pada tanggal tersebut sudah ada")
@@ -364,8 +412,7 @@ func CreateManualAttendance(input CreateManualAttendanceInput) (*models.Attendan
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mencatat absensi manual")
 	}
 
-	attendance.User = employee
-	return &attendance, nil
+	return &modules.Attendance{Attendance: *attendance, User: employee}, nil
 }
 
 func parseManualAttendanceTime(value *string, attendanceDate time.Time) (*time.Time, *utils.AppError) {
@@ -416,9 +463,14 @@ type UpdateAttendanceInput struct {
 	Notes    *string `json:"notes"`
 }
 
-func UpdateAttendance(id string, input UpdateAttendanceInput) (*models.Attendance, *utils.AppError) {
-	var attendance models.Attendance
-	if err := config.DB.Preload("User").First(&attendance, id).Error; err != nil {
+func UpdateAttendance(id string, input UpdateAttendanceInput) (*modules.Attendance, *utils.AppError) {
+	attendanceID, err := parseDatabaseID(id)
+	if err != nil {
+		return nil, utils.NewAppError(http.StatusNotFound, "Data absensi tidak ditemukan")
+	}
+	q := query.Use(config.DB)
+	attendance, err := q.Attendance.WithContext(context.Background()).Where(q.Attendance.ID.Eq(attendanceID)).First()
+	if err != nil {
 		return nil, utils.NewAppError(http.StatusNotFound, "Data absensi tidak ditemukan")
 	}
 
@@ -471,7 +523,8 @@ func UpdateAttendance(id string, input UpdateAttendanceInput) (*models.Attendanc
 
 	// Update Grade
 	if input.Grade != nil && strings.TrimSpace(*input.Grade) != "" {
-		attendance.Grade = strings.TrimSpace(*input.Grade)
+		grade := strings.TrimSpace(*input.Grade)
+		attendance.Grade = &grade
 	} else if attendance.ClockIn != nil {
 		cIn := *attendance.ClockIn
 		time750 := time.Date(cIn.Year(), cIn.Month(), cIn.Day(), 7, 50, 0, 0, locWIB)
@@ -479,24 +532,28 @@ func UpdateAttendance(id string, input UpdateAttendanceInput) (*models.Attendanc
 		time810 := time.Date(cIn.Year(), cIn.Month(), cIn.Day(), 8, 10, 0, 0, locWIB)
 
 		if cIn.Before(time750) || cIn.Equal(time750) {
-			attendance.Grade = "Disiplin"
+			grade := "Disiplin"
+			attendance.Grade = &grade
 		} else if (cIn.After(time750) && cIn.Before(time800)) || cIn.Equal(time800) {
-			attendance.Grade = "Tepat Waktu"
+			grade := "Tepat Waktu"
+			attendance.Grade = &grade
 		} else if (cIn.After(time800) && cIn.Before(time810)) || cIn.Equal(time810) {
-			attendance.Grade = "Toleransi Terlambat"
+			grade := "Toleransi Terlambat"
+			attendance.Grade = &grade
 		} else {
-			attendance.Grade = "Terlambat"
+			grade := "Terlambat"
+			attendance.Grade = &grade
 		}
 	}
 
 	// Update Status
 	if input.Status != nil && strings.TrimSpace(*input.Status) != "" {
-		attendance.Status = models.AttendanceStatus(strings.TrimSpace(*input.Status))
+		attendance.Status = strings.TrimSpace(*input.Status)
 	} else {
 		if attendance.ClockIn != nil && attendance.ClockOut != nil {
-			attendance.Status = models.StatusHadir
+			attendance.Status = database.AttendanceStatusPresent
 		} else if attendance.ClockIn != nil && attendance.ClockOut == nil {
-			attendance.Status = models.StatusProses
+			attendance.Status = database.AttendanceStatusProcess
 		}
 	}
 
@@ -505,9 +562,16 @@ func UpdateAttendance(id string, input UpdateAttendanceInput) (*models.Attendanc
 		attendance.Notes = input.Notes
 	}
 
-	if err := config.DB.Save(&attendance).Error; err != nil {
+	if err := q.Attendance.WithContext(context.Background()).Save(attendance); err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal memperbarui data absensi")
 	}
 
-	return &attendance, nil
+	response := &modules.Attendance{Attendance: *attendance}
+	if attendance.UserID != nil {
+		user, err := q.User.WithContext(context.Background()).Where(q.User.ID.Eq(*attendance.UserID)).First()
+		if err == nil {
+			response.User = user
+		}
+	}
+	return response, nil
 }

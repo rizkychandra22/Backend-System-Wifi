@@ -1,17 +1,20 @@
 package services
 
 import (
-	"system-wifi/config"
-	"system-wifi/database/models"
-	"system-wifi/utils"
+	"app-netverse/config"
+	"app-netverse/database/gen/models"
+	"app-netverse/database/gen/query"
+	"app-netverse/utils"
+	"context"
 	"net/http"
 
 	"golang.org/x/crypto/bcrypt"
 )
 
 func UpdateProfile(userID float64, name, phone, address *string) (*models.User, *utils.AppError) {
-	var user models.User
-	if err := config.DB.First(&user, userID).Error; err != nil {
+	q := query.Use(config.DB)
+	user, err := q.User.WithContext(context.Background()).Where(q.User.ID.Eq(int64(userID))).First()
+	if err != nil {
 		return nil, utils.NewAppError(http.StatusNotFound, "Pengguna tidak ditemukan")
 	}
 
@@ -25,16 +28,17 @@ func UpdateProfile(userID float64, name, phone, address *string) (*models.User, 
 		user.Address = address
 	}
 
-	if err := config.DB.Save(&user).Error; err != nil {
+	if err := q.User.WithContext(context.Background()).Save(user); err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal memperbarui profil")
 	}
 
-	return &user, nil
+	return user, nil
 }
 
 func UpdatePassword(userID float64, oldPassword, newPassword string) *utils.AppError {
-	var user models.User
-	if err := config.DB.First(&user, userID).Error; err != nil {
+	q := query.Use(config.DB)
+	user, err := q.User.WithContext(context.Background()).Where(q.User.ID.Eq(int64(userID))).First()
+	if err != nil {
 		return utils.NewAppError(http.StatusNotFound, "Pengguna tidak ditemukan")
 	}
 
@@ -54,7 +58,7 @@ func UpdatePassword(userID float64, oldPassword, newPassword string) *utils.AppE
 	passwordStr := string(hashedPassword)
 	user.Password = &passwordStr
 
-	if err := config.DB.Save(&user).Error; err != nil {
+	if err := q.User.WithContext(context.Background()).Save(user); err != nil {
 		return utils.NewAppError(http.StatusInternalServerError, "Gagal menyimpan password baru")
 	}
 

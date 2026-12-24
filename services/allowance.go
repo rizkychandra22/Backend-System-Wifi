@@ -1,182 +1,197 @@
 package services
 
 import (
-	"system-wifi/config"
-	"system-wifi/database/models"
-	"system-wifi/utils"
-	"errors"
+	"context"
 	"net/http"
 	"regexp"
 
-	"gorm.io/gorm"
+	"app-netverse/config"
+	"app-netverse/database"
+	"app-netverse/database/gen/models"
+	"app-netverse/database/gen/query"
+	"app-netverse/dto/modules"
+	"app-netverse/utils"
+	"gorm.io/gen/field"
 )
 
 var monthRegex = regexp.MustCompile(`^\d{4}-(0[1-9]|1[0-2])$`)
 
-func CreateAllowance(title, description string, amount float64, month, targetType string, userID *uint, createdByID uint) (*models.Allowance, *utils.AppError) {
+func CreateAllowance(title, description string, amount float64, month, targetType string, userID *uint, createdByID uint) (*modules.Allowance, *utils.AppError) {
 	if title == "" {
 		return nil, utils.NewAppError(http.StatusBadRequest, "Nama tunjangan/bonus tidak boleh kosong")
 	}
-
 	if amount <= 0 {
 		return nil, utils.NewAppError(http.StatusBadRequest, "Nominal tunjangan/bonus harus lebih besar dari 0")
 	}
-
 	if !monthRegex.MatchString(month) {
 		return nil, utils.NewAppError(http.StatusBadRequest, "Format bulan tidak valid, gunakan format YYYY-MM (cth: 2026-09)")
 	}
-
 	if targetType != "personal" && targetType != "global" {
 		return nil, utils.NewAppError(http.StatusBadRequest, "Target penerima harus berupa 'personal' atau 'global'")
 	}
 
-	var targetUserID *uint
+	q := query.Use(config.DB)
+	var targetUserID *int64
 	if targetType == "personal" {
 		if userID == nil || *userID == 0 {
 			return nil, utils.NewAppError(http.StatusBadRequest, "Karyawan harus dipilih jika target adalah personal")
 		}
-		var user models.User
-		if err := config.DB.First(&user, *userID).Error; err != nil {
+		employee, err := q.User.WithContext(context.Background()).
+			Where(q.User.ID.Eq(databaseIDFromUint(*userID))).First()
+		if err != nil {
 			return nil, utils.NewAppError(http.StatusNotFound, "Karyawan yang dipilih tidak ditemukan")
 		}
-		if user.Role != models.RoleEmployee {
+		if employee.Role != string(database.RoleEmployee) {
 			return nil, utils.NewAppError(http.StatusBadRequest, "Tunjangan hanya dapat diberikan kepada pengguna dengan role karyawan")
 		}
-		targetUserID = userID
-	} else {
-		targetUserID = nil
+		targetUserID = databaseIDPointerFromUint(userID)
 	}
 
-	allowance := models.Allowance{
+	allowance := &models.Allowance{
 		Title:       title,
-		Description: description,
+		Description: &description,
 		Amount:      amount,
 		Month:       month,
 		TargetType:  targetType,
 		UserID:      targetUserID,
-		CreatedByID: createdByID,
+		CreatedByID: databaseIDFromUint(createdByID),
 	}
-
-	if err := config.DB.Create(&allowance).Error; err != nil {
+	if err := q.Allowance.WithContext(context.Background()).Create(allowance); err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal menyimpan data tunjangan/bonus")
 	}
-
-	config.DB.Preload("User").Preload("CreatedBy").First(&allowance, allowance.ID)
-
-	return &allowance, nil
+	responses := attachAllowanceRelations(q, []*models.Allowance{allowance})
+	return &responses[0], nil
 }
 
-func GetAllAllowances(monthFilter string) ([]models.Allowance, *utils.AppError) {
-	var allowances []models.Allowance
-	query := config.DB.Preload("User").Preload("CreatedBy")
-
+func GetAllAllowances(monthFilter string) ([]modules.Allowance, *utils.AppError) {
+	q := query.Use(config.DB)
+	allowancesQuery := q.Allowance.WithContext(context.Background())
 	if monthFilter != "" && monthFilter != "all" {
-		query = query.Where("month = ?", monthFilter)
+		allowancesQuery = allowancesQuery.Where(q.Allowance.Month.Eq(monthFilter))
 	}
-
-	if err := query.Order("month DESC, id DESC").Find(&allowances).Error; err != nil {
+	allowances, err := allowancesQuery.Order(q.Allowance.Month.Desc(), q.Allowance.ID.Desc()).Find()
+	if err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mengambil data tunjangan/bonus")
 	}
-
-	return allowances, nil
+	return attachAllowanceRelations(q, allowances), nil
 }
 
-func GetEmployeeAllowances(employeeID uint, monthFilter string) ([]models.Allowance, *utils.AppError) {
-	var allowances []models.Allowance
-	query := config.DB.Preload("CreatedBy").Where("user_id = ? OR target_type = 'global'", employeeID)
-
+func GetEmployeeAllowances(employeeID uint, monthFilter string) ([]modules.Allowance, *utils.AppError) {
+	q := query.Use(config.DB)
+	allowancesQuery := q.Allowance.WithContext(context.Background()).Where(field.Or(
+		q.Allowance.UserID.Eq(databaseIDFromUint(employeeID)),
+		q.Allowance.TargetType.Eq("global"),
+	))
 	if monthFilter != "" && monthFilter != "all" {
-		query = query.Where("month = ?", monthFilter)
+		allowancesQuery = allowancesQuery.Where(q.Allowance.Month.Eq(monthFilter))
 	}
-
-	if err := query.Order("month DESC, id DESC").Find(&allowances).Error; err != nil {
+	allowances, err := allowancesQuery.Order(q.Allowance.Month.Desc(), q.Allowance.ID.Desc()).Find()
+	if err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mengambil data tunjangan/bonus karyawan")
 	}
-
-	return allowances, nil
+	return attachAllowanceRelations(q, allowances), nil
 }
 
-func GetAllowanceByID(id string) (*models.Allowance, *utils.AppError) {
-	var allowance models.Allowance
-	if err := config.DB.Preload("User").Preload("CreatedBy").First(&allowance, id).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, utils.NewAppError(http.StatusNotFound, "Data tunjangan/bonus tidak ditemukan")
-		}
-		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mengambil data tunjangan/bonus")
+func GetAllowanceByID(id string) (*modules.Allowance, *utils.AppError) {
+	allowanceID, err := parseDatabaseID(id)
+	if err != nil {
+		return nil, utils.NewAppError(http.StatusNotFound, "Data tunjangan/bonus tidak ditemukan")
 	}
-
-	return &allowance, nil
+	q := query.Use(config.DB)
+	allowance, err := q.Allowance.WithContext(context.Background()).Where(q.Allowance.ID.Eq(allowanceID)).First()
+	if err != nil {
+		return nil, utils.NewAppError(http.StatusNotFound, "Data tunjangan/bonus tidak ditemukan")
+	}
+	responses := attachAllowanceRelations(q, []*models.Allowance{allowance})
+	return &responses[0], nil
 }
 
-func UpdateAllowance(id string, title, description string, amount float64, month, targetType string, userID *uint) (*models.Allowance, *utils.AppError) {
-	var allowance models.Allowance
-	if err := config.DB.First(&allowance, id).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, utils.NewAppError(http.StatusNotFound, "Data tunjangan/bonus tidak ditemukan")
-		}
-		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mencari data tunjangan/bonus")
+func UpdateAllowance(id string, title, description string, amount float64, month, targetType string, userID *uint) (*modules.Allowance, *utils.AppError) {
+	allowanceID, err := parseDatabaseID(id)
+	if err != nil {
+		return nil, utils.NewAppError(http.StatusNotFound, "Data tunjangan/bonus tidak ditemukan")
 	}
 
-	if title == "" {
-		return nil, utils.NewAppError(http.StatusBadRequest, "Nama tunjangan/bonus tidak boleh kosong")
+	q := query.Use(config.DB)
+	allowance, err := q.Allowance.WithContext(context.Background()).Where(q.Allowance.ID.Eq(allowanceID)).First()
+	if err != nil {
+		return nil, utils.NewAppError(http.StatusNotFound, "Data tunjangan/bonus tidak ditemukan")
 	}
-
-	if amount <= 0 {
-		return nil, utils.NewAppError(http.StatusBadRequest, "Nominal tunjangan/bonus harus lebih besar dari 0")
-	}
-
-	if !monthRegex.MatchString(month) {
-		return nil, utils.NewAppError(http.StatusBadRequest, "Format bulan tidak valid, gunakan format YYYY-MM (cth: 2026-09)")
-	}
-
 	if targetType != "personal" && targetType != "global" {
 		return nil, utils.NewAppError(http.StatusBadRequest, "Target penerima harus berupa 'personal' atau 'global'")
 	}
 
-	var targetUserID *uint
+	var targetUserID *int64
 	if targetType == "personal" {
 		if userID == nil || *userID == 0 {
 			return nil, utils.NewAppError(http.StatusBadRequest, "Karyawan harus dipilih jika target adalah personal")
 		}
-		var user models.User
-		if err := config.DB.First(&user, *userID).Error; err != nil {
+		employee, err := q.User.WithContext(context.Background()).
+			Where(q.User.ID.Eq(databaseIDFromUint(*userID))).First()
+		if err != nil {
 			return nil, utils.NewAppError(http.StatusNotFound, "Karyawan yang dipilih tidak ditemukan")
 		}
-		if user.Role != models.RoleEmployee {
+		if employee.Role != string(database.RoleEmployee) {
 			return nil, utils.NewAppError(http.StatusBadRequest, "Tunjangan hanya dapat diberikan kepada pengguna dengan role karyawan")
 		}
-		targetUserID = userID
-	} else {
-		targetUserID = nil
+		targetUserID = databaseIDPointerFromUint(userID)
 	}
 
 	allowance.Title = title
-	allowance.Description = description
+	allowance.Description = &description
 	allowance.Amount = amount
 	allowance.Month = month
 	allowance.TargetType = targetType
 	allowance.UserID = targetUserID
-
-	if err := config.DB.Save(&allowance).Error; err != nil {
+	if err := q.Allowance.WithContext(context.Background()).Save(allowance); err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal memperbarui data tunjangan/bonus")
 	}
-
-	config.DB.Preload("User").Preload("CreatedBy").First(&allowance, allowance.ID)
-	return &allowance, nil
+	responses := attachAllowanceRelations(q, []*models.Allowance{allowance})
+	return &responses[0], nil
 }
 
 func DeleteAllowance(id string) *utils.AppError {
-	var allowance models.Allowance
-	if err := config.DB.First(&allowance, id).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return utils.NewAppError(http.StatusNotFound, "Data tunjangan/bonus tidak ditemukan")
-		}
-		return utils.NewAppError(http.StatusInternalServerError, "Gagal mencari data tunjangan/bonus")
+	allowanceID, err := parseDatabaseID(id)
+	if err != nil {
+		return utils.NewAppError(http.StatusNotFound, "Data tunjangan/bonus tidak ditemukan")
 	}
-
-	if err := config.DB.Delete(&allowance).Error; err != nil {
+	q := query.Use(config.DB)
+	allowance, err := q.Allowance.WithContext(context.Background()).Where(q.Allowance.ID.Eq(allowanceID)).First()
+	if err != nil {
+		return utils.NewAppError(http.StatusNotFound, "Data tunjangan/bonus tidak ditemukan")
+	}
+	if _, err := q.Allowance.WithContext(context.Background()).Delete(allowance); err != nil {
 		return utils.NewAppError(http.StatusInternalServerError, "Gagal menghapus data tunjangan/bonus")
 	}
-
 	return nil
+}
+
+func attachAllowanceRelations(q *query.Query, allowances []*models.Allowance) []modules.Allowance {
+	userIDs := make([]int64, 0, len(allowances)*2)
+	for _, allowance := range allowances {
+		if allowance.UserID != nil {
+			userIDs = append(userIDs, *allowance.UserID)
+		}
+		userIDs = append(userIDs, allowance.CreatedByID)
+	}
+
+	usersByID := make(map[int64]*models.User, len(userIDs))
+	if len(userIDs) > 0 {
+		users, err := q.User.WithContext(context.Background()).Where(q.User.ID.In(userIDs...)).Find()
+		if err == nil {
+			for _, user := range users {
+				usersByID[user.ID] = user
+			}
+		}
+	}
+
+	result := make([]modules.Allowance, 0, len(allowances))
+	for _, allowance := range allowances {
+		item := modules.Allowance{Allowance: *allowance, CreatedBy: usersByID[allowance.CreatedByID]}
+		if allowance.UserID != nil {
+			item.User = usersByID[*allowance.UserID]
+		}
+		result = append(result, item)
+	}
+	return result
 }

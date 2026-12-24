@@ -1,95 +1,103 @@
 package services
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strconv"
-	"system-wifi/config"
-	"system-wifi/database/models"
-	"system-wifi/utils"
+
+	"app-netverse/config"
+	"app-netverse/database"
+	"app-netverse/database/gen/models"
+	"app-netverse/database/gen/query"
+	"app-netverse/dto/modules"
+	"app-netverse/utils"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
-func GetMySubscription(customerID uint) (*models.Subscription, *utils.AppError) {
-	return GetSubscriptionByCustomerID(strconv.FormatUint(uint64(customerID), 10))
+func GetMySubscription(customerID uint) (*modules.Subscription, *utils.AppError) {
+	subscription, appErr := GetSubscriptionByCustomerID(strconv.FormatUint(uint64(customerID), 10))
+	if appErr != nil || subscription == nil {
+		return nil, appErr
+	}
+	return subscription, nil
 }
 
-func StartCustomerSubscription(customerID, wifiPackageID uint) (*models.Subscription, *utils.AppError) {
-	var subscription models.Subscription
+func StartCustomerSubscription(customerID, wifiPackageID uint) (*modules.Subscription, *utils.AppError) {
+	var subscription *models.Subscription
 	var appErr *utils.AppError
-
-	err := config.DB.Transaction(func(tx *gorm.DB) error {
-		var customer models.User
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&customer, customerID).Error; err != nil {
+	q := query.Use(config.DB)
+	err := q.Transaction(func(tx *query.Query) error {
+		ctx := context.Background()
+		customerID64 := databaseIDFromUint(customerID)
+		customer, err := tx.User.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where(tx.User.ID.Eq(customerID64)).First()
+		if err != nil {
 			appErr = utils.NewAppError(http.StatusNotFound, "Pelanggan tidak ditemukan")
 			return err
 		}
-		if customer.Role != models.RoleCustomer {
+		if customer.Role != string(database.RoleCustomer) {
 			appErr = utils.NewAppError(http.StatusForbidden, "Hanya customer yang dapat memulai langganan sendiri")
 			return errors.New(appErr.Message)
 		}
 
-		var wifiPackage models.WifiPackage
-		if err := tx.First(&wifiPackage, wifiPackageID).Error; err != nil {
+		wifiPackage, err := tx.WifiPackage.WithContext(ctx).
+			Where(tx.WifiPackage.ID.Eq(databaseIDFromUint(wifiPackageID))).First()
+		if err != nil {
 			appErr = utils.NewAppError(http.StatusNotFound, "Paket WiFi tidak ditemukan")
 			return err
 		}
 
-		var existingSubmission models.PaymentSubmission
-		if err := tx.Where("customer_id = ? AND status = ?", customerID, models.PaymentSubmissionPending).First(&existingSubmission).Error; err == nil {
+		_, err = tx.PaymentSubmission.WithContext(ctx).
+			Where(tx.PaymentSubmission.CustomerID.Eq(customerID64), tx.PaymentSubmission.Status.Eq(database.PaymentSubmissionPending)).First()
+		if err == nil {
 			appErr = utils.NewAppError(http.StatusConflict, "Selesaikan pemeriksaan pembayaran yang masih menunggu sebelum memulai langganan")
 			return errors.New(appErr.Message)
-		} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+		}
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
 			appErr = utils.NewAppError(http.StatusInternalServerError, "Gagal memeriksa pengajuan pembayaran")
 			return err
 		}
 
-		var existingSubscription models.Subscription
-		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("customer_id = ?", customerID).First(&existingSubscription).Error
+		existingSubscription, err := tx.Subscription.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where(tx.Subscription.CustomerID.Eq(customerID64)).First()
 		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 			appErr = utils.NewAppError(http.StatusInternalServerError, "Gagal memeriksa langganan customer")
 			return err
 		}
-		if err == nil && existingSubscription.Status == "active" {
+		if err == nil && existingSubscription.Status != nil && *existingSubscription.Status == "active" {
 			appErr = utils.NewAppError(http.StatusConflict, "Anda sudah memiliki langganan aktif")
 			return errors.New(appErr.Message)
 		}
 
 		startedAt := billingNow()
 		billingDay := startedAt.Day()
-		subscription = models.Subscription{
-			CustomerID:    customerID,
+		status := "active"
+		createdByID := customerID64
+		subscription = &models.Subscription{
+			CustomerID:    customerID64,
 			WifiPackageID: wifiPackage.ID,
-			BillingDay:    billingDay,
+			BillingDay:    int64(billingDay),
 			NextDueDate:   nextBillingDate(startedAt, billingDay),
 			StartedAt:     &startedAt,
-			Status:        "active",
-			CreatedByID:   &customerID,
+			Status:        &status,
+			CreatedByID:   &createdByID,
 		}
 
 		if err == nil {
 			subscription.ID = existingSubscription.ID
 			subscription.CreatedAt = existingSubscription.CreatedAt
-			if saveErr := tx.Model(&existingSubscription).Updates(map[string]interface{}{
-				"wifi_package_id": wifiPackage.ID,
-				"billing_day":     billingDay,
-				"next_due_date":   subscription.NextDueDate,
-				"started_at":      startedAt,
-				"cancelled_at":    nil,
-				"status":          "active",
-				"created_by_id":   customerID,
-			}).Error; saveErr != nil {
+			if err := tx.Subscription.WithContext(ctx).Save(subscription); err != nil {
 				appErr = utils.NewAppError(http.StatusInternalServerError, "Gagal memulai langganan")
-				return saveErr
+				return err
 			}
-		} else if createErr := tx.Create(&subscription).Error; createErr != nil {
+		} else if err := tx.Subscription.WithContext(ctx).Create(subscription); err != nil {
 			appErr = utils.NewAppError(http.StatusInternalServerError, "Gagal mencatat langganan")
-			return createErr
+			return err
 		}
-
-		return tx.Preload("WifiPackage").Preload("Customer").Preload("CreatedBy").First(&subscription, subscription.ID).Error
+		return nil
 	})
 	if err != nil {
 		if appErr != nil {
@@ -97,52 +105,58 @@ func StartCustomerSubscription(customerID, wifiPackageID uint) (*models.Subscrip
 		}
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal memulai langganan")
 	}
-
-	return &subscription, nil
+	return attachSubscriptionRelations(q, subscription), nil
 }
 
-func CancelCustomerSubscription(customerID uint) (*models.Subscription, *utils.AppError) {
-	var subscription models.Subscription
+func CancelCustomerSubscription(customerID uint) (*modules.Subscription, *utils.AppError) {
+	var subscription *models.Subscription
 	var appErr *utils.AppError
-
-	err := config.DB.Transaction(func(tx *gorm.DB) error {
-		var customer models.User
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&customer, customerID).Error; err != nil {
+	q := query.Use(config.DB)
+	err := q.Transaction(func(tx *query.Query) error {
+		ctx := context.Background()
+		customerID64 := databaseIDFromUint(customerID)
+		customer, err := tx.User.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where(tx.User.ID.Eq(customerID64)).First()
+		if err != nil {
 			appErr = utils.NewAppError(http.StatusNotFound, "Pelanggan tidak ditemukan")
 			return err
 		}
-		if customer.Role != models.RoleCustomer {
+		if customer.Role != string(database.RoleCustomer) {
 			appErr = utils.NewAppError(http.StatusForbidden, "Hanya customer yang dapat membatalkan langganan sendiri")
 			return errors.New(appErr.Message)
 		}
 
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("customer_id = ?", customerID).First(&subscription).Error; err != nil {
+		subscription, err = tx.Subscription.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where(tx.Subscription.CustomerID.Eq(customerID64)).First()
+		if err != nil {
 			appErr = utils.NewAppError(http.StatusNotFound, "Langganan aktif tidak ditemukan")
 			return err
 		}
-		if subscription.Status != "active" {
+		if subscription.Status == nil || *subscription.Status != "active" {
 			appErr = utils.NewAppError(http.StatusConflict, "Langganan tidak sedang aktif")
 			return errors.New(appErr.Message)
 		}
 
-		var pendingSubmission models.PaymentSubmission
-		if err := tx.Where("customer_id = ? AND status = ?", customerID, models.PaymentSubmissionPending).First(&pendingSubmission).Error; err == nil {
+		_, err = tx.PaymentSubmission.WithContext(ctx).
+			Where(tx.PaymentSubmission.CustomerID.Eq(customerID64), tx.PaymentSubmission.Status.Eq(database.PaymentSubmissionPending)).First()
+		if err == nil {
 			appErr = utils.NewAppError(http.StatusConflict, "Langganan belum dapat dibatalkan karena bukti pembayaran masih menunggu pemeriksaan")
 			return errors.New(appErr.Message)
-		} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+		}
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
 			appErr = utils.NewAppError(http.StatusInternalServerError, "Gagal memeriksa pengajuan pembayaran")
 			return err
 		}
 
 		cancelledAt := billingNow()
-		subscription.Status = "cancelled"
+		status := "cancelled"
+		subscription.Status = &status
 		subscription.CancelledAt = &cancelledAt
-		if err := tx.Save(&subscription).Error; err != nil {
+		if err := tx.Subscription.WithContext(ctx).Save(subscription); err != nil {
 			appErr = utils.NewAppError(http.StatusInternalServerError, "Gagal membatalkan langganan")
 			return err
 		}
-
-		return tx.Preload("WifiPackage").First(&subscription, subscription.ID).Error
+		return nil
 	})
 	if err != nil {
 		if appErr != nil {
@@ -150,6 +164,5 @@ func CancelCustomerSubscription(customerID uint) (*models.Subscription, *utils.A
 		}
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal membatalkan langganan")
 	}
-
-	return &subscription, nil
+	return attachSubscriptionRelations(q, subscription), nil
 }

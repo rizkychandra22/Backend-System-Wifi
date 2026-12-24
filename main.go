@@ -3,10 +3,10 @@ package main
 import (
 	"log"
 	"net/http"
-	"system-wifi/config"
-	"system-wifi/database/models"
-	"system-wifi/jobs"
-	"system-wifi/routes"
+	"app-netverse/config"
+	"app-netverse/database/gen/models"
+	"app-netverse/jobs"
+	"app-netverse/routes"
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"

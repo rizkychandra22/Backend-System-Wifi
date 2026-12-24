@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"system-wifi/config"
+	"app-netverse/config"
 
 	"gorm.io/gen"
 )
