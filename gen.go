@@ -56,7 +56,7 @@ func run(args []string) error {
 
 	g := gen.NewGenerator(gen.Config{
 		OutPath:           filepath.Join("database", "query"),
-		ModelPkgPath:      filepath.Join("database", "models", "generated"),
+		ModelPkgPath:      filepath.Join("database", "models"),
 		Mode:              gen.WithDefaultQuery | gen.WithQueryInterface,
 		FieldNullable:     true,
 		FieldWithIndexTag: true,
