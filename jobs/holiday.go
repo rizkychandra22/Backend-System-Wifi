@@ -1,36 +1,62 @@
 package jobs
 
 import (
+	"context"
 	"log"
-	"system-wifi/config"
-	"system-wifi/database/models"
 	"time"
+
+	"app-netverse/config"
+	"app-netverse/database"
+	"app-netverse/database/gen/models"
+	"app-netverse/database/gen/query"
 )
 
 func CheckAutoHoliday() {
 	locWIB, _ := time.LoadLocation("Asia/Jakarta")
 	dateStr := time.Now().In(locWIB).Format("2006-01-02")
 
-	var count int64
-	config.DB.Model(&models.Attendance{}).Where("date = ? AND status != ?", dateStr, models.StatusLibur).Count(&count)
+	q := query.Use(config.DB)
+	ctx := context.Background()
+
+	count, err := q.Attendance.WithContext(ctx).
+		Where(q.Attendance.Date.Eq(dateStr), q.Attendance.Status.Neq("libur")).
+		Count()
+	if err != nil {
+		log.Printf("Gagal memeriksa data absensi untuk auto libur: %v", err)
+		return
+	}
+
 	if count == 0 {
-		var users []models.User
-		config.DB.Where("role = ?", models.RoleEmployee).Find(&users)
+		users, err := q.User.WithContext(ctx).
+			Where(q.User.Role.Eq(string(database.RoleEmployee))).
+			Find()
+		if err != nil {
+			log.Printf("Gagal mengambil daftar karyawan untuk auto libur: %v", err)
+			return
+		}
 
 		for _, u := range users {
 			uid := u.ID
 
-			var existingCount int64
-			config.DB.Model(&models.Attendance{}).Where("user_id = ? AND date = ?", uid, dateStr).Count(&existingCount)
+			existingCount, err := q.Attendance.WithContext(ctx).
+				Where(q.Attendance.UserID.Eq(uid), q.Attendance.Date.Eq(dateStr)).
+				Count()
+			if err != nil {
+				log.Printf("Gagal memeriksa absensi karyawan %d: %v", uid, err)
+				continue
+			}
 
 			if existingCount == 0 {
+				grade := "-"
 				holiday := models.Attendance{
 					UserID: &uid,
 					Date:   dateStr,
-					Status: models.StatusLibur,
-					Grade:  "-",
+					Status: "libur",
+					Grade:  &grade,
 				}
-				config.DB.Create(&holiday)
+				if err := q.Attendance.WithContext(ctx).Create(&holiday); err != nil {
+					log.Printf("Gagal mencatat absensi libur karyawan %d: %v", uid, err)
+				}
 			}
 		}
 		log.Println("Hari ini dinyatakan Libur untuk semua karyawan oleh Sistem")

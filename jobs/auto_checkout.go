@@ -1,10 +1,12 @@
 package jobs
 
 import (
+	"context"
 	"log"
-	"system-wifi/config"
-	"system-wifi/database/models"
 	"time"
+
+	"app-netverse/config"
+	"app-netverse/database/gen/query"
 )
 
 func AutoCheckout() {
@@ -13,11 +15,16 @@ func AutoCheckout() {
 	dateStr := now.Format("2006-01-02")
 	autoCheckoutTime := time.Date(now.Year(), now.Month(), now.Day(), 17, 0, 0, 0, locWIB)
 
-	config.DB.Model(&models.Attendance{}).
-		Where("date = ? AND status = ?", dateStr, models.StatusProses).
-		Updates(map[string]interface{}{
-			"status":    models.StatusHadir,
-			"clock_out": autoCheckoutTime,
-		})
+	q := query.Use(config.DB)
+	_, err := q.Attendance.WithContext(context.Background()).
+		Where(q.Attendance.Date.Eq(dateStr), q.Attendance.Status.Eq("proses")).
+		UpdateSimple(
+			q.Attendance.Status.Value("hadir"),
+			q.Attendance.ClockOut.Value(autoCheckoutTime),
+		)
+	if err != nil {
+		log.Printf("Gagal menjalankan auto absen keluar: %v", err)
+		return
+	}
 	log.Println("Proses auto absen keluar pada jam 17:00 selesai")
 }
