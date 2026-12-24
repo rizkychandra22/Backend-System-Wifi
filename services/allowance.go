@@ -9,14 +9,14 @@ import (
 	"app-netverse/constants"
 	"app-netverse/database/gen/models"
 	"app-netverse/database/gen/query"
-	"app-netverse/dto/modules"
+	"app-netverse/dto"
 	"app-netverse/utils"
 	"gorm.io/gen/field"
 )
 
 var monthRegex = regexp.MustCompile(`^\d{4}-(0[1-9]|1[0-2])$`)
 
-func CreateAllowance(title, description string, amount float64, month, targetType string, userID *uint, createdByID uint) (*modules.Allowance, *utils.AppError) {
+func CreateAllowance(title, description string, amount float64, month, targetType string, userID *uint, createdByID uint) (*dto.Allowance, *utils.AppError) {
 	if title == "" {
 		return nil, utils.NewAppError(http.StatusBadRequest, "Nama tunjangan/bonus tidak boleh kosong")
 	}
@@ -63,7 +63,7 @@ func CreateAllowance(title, description string, amount float64, month, targetTyp
 	return &responses[0], nil
 }
 
-func GetAllAllowances(monthFilter string) ([]modules.Allowance, *utils.AppError) {
+func GetAllAllowances(monthFilter string) ([]dto.Allowance, *utils.AppError) {
 	q := query.Use(config.DB)
 	allowancesQuery := q.Allowance.WithContext(context.Background())
 	if monthFilter != "" && monthFilter != "all" {
@@ -76,7 +76,7 @@ func GetAllAllowances(monthFilter string) ([]modules.Allowance, *utils.AppError)
 	return attachAllowanceRelations(q, allowances), nil
 }
 
-func GetEmployeeAllowances(employeeID uint, monthFilter string) ([]modules.Allowance, *utils.AppError) {
+func GetEmployeeAllowances(employeeID uint, monthFilter string) ([]dto.Allowance, *utils.AppError) {
 	q := query.Use(config.DB)
 	allowancesQuery := q.Allowance.WithContext(context.Background()).Where(field.Or(
 		q.Allowance.UserID.Eq(databaseIDFromUint(employeeID)),
@@ -92,7 +92,7 @@ func GetEmployeeAllowances(employeeID uint, monthFilter string) ([]modules.Allow
 	return attachAllowanceRelations(q, allowances), nil
 }
 
-func GetAllowanceByID(id string) (*modules.Allowance, *utils.AppError) {
+func GetAllowanceByID(id string) (*dto.Allowance, *utils.AppError) {
 	allowanceID, err := parseDatabaseID(id)
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusNotFound, "Data tunjangan/bonus tidak ditemukan")
@@ -106,7 +106,7 @@ func GetAllowanceByID(id string) (*modules.Allowance, *utils.AppError) {
 	return &responses[0], nil
 }
 
-func UpdateAllowance(id string, title, description string, amount float64, month, targetType string, userID *uint) (*modules.Allowance, *utils.AppError) {
+func UpdateAllowance(id string, title, description string, amount float64, month, targetType string, userID *uint) (*dto.Allowance, *utils.AppError) {
 	allowanceID, err := parseDatabaseID(id)
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusNotFound, "Data tunjangan/bonus tidak ditemukan")
@@ -166,7 +166,7 @@ func DeleteAllowance(id string) *utils.AppError {
 	return nil
 }
 
-func attachAllowanceRelations(q *query.Query, allowances []*models.Allowance) []modules.Allowance {
+func attachAllowanceRelations(q *query.Query, allowances []*models.Allowance) []dto.Allowance {
 	userIDs := make([]int64, 0, len(allowances)*2)
 	for _, allowance := range allowances {
 		if allowance.UserID != nil {
@@ -185,9 +185,9 @@ func attachAllowanceRelations(q *query.Query, allowances []*models.Allowance) []
 		}
 	}
 
-	result := make([]modules.Allowance, 0, len(allowances))
+	result := make([]dto.Allowance, 0, len(allowances))
 	for _, allowance := range allowances {
-		item := modules.Allowance{Allowance: *allowance, CreatedBy: usersByID[allowance.CreatedByID]}
+		item := dto.Allowance{Allowance: *allowance, CreatedBy: usersByID[allowance.CreatedByID]}
 		if allowance.UserID != nil {
 			item.User = usersByID[*allowance.UserID]
 		}

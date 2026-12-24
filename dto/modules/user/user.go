@@ -1,4 +1,4 @@
-package modules
+package userDtoModules
 
 import "app-netverse/database/gen/models"
 

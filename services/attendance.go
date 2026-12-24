@@ -12,7 +12,7 @@ import (
 	"app-netverse/constants"
 	"app-netverse/database/gen/models"
 	"app-netverse/database/gen/query"
-	"app-netverse/dto/modules"
+	"app-netverse/dto"
 	"app-netverse/utils"
 
 	"gorm.io/gorm"
@@ -270,7 +270,7 @@ func GetAttendanceHistory(userID float64) ([]models.Attendance, *utils.AppError)
 	return result, nil
 }
 
-func GetAllAttendance() ([]modules.Attendance, *utils.AppError) {
+func GetAllAttendance() ([]dto.Attendance, *utils.AppError) {
 	q := query.Use(config.DB)
 	users, err := q.User.WithContext(context.Background()).Where(q.User.Role.Eq(string(constants.RoleEmployee))).Find()
 	if err != nil {
@@ -283,7 +283,7 @@ func GetAllAttendance() ([]modules.Attendance, *utils.AppError) {
 		usersByID[user.ID] = user
 	}
 	if len(userIDs) == 0 {
-		return []modules.Attendance{}, nil
+		return []dto.Attendance{}, nil
 	}
 
 	attendances, err := q.Attendance.WithContext(context.Background()).
@@ -291,13 +291,13 @@ func GetAllAttendance() ([]modules.Attendance, *utils.AppError) {
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mengambil data absen")
 	}
-	result := make([]modules.Attendance, 0, len(attendances))
+	result := make([]dto.Attendance, 0, len(attendances))
 	for _, attendance := range attendances {
 		var user *models.User
 		if attendance.UserID != nil {
 			user = usersByID[*attendance.UserID]
 		}
-		result = append(result, modules.Attendance{Attendance: *attendance, User: user})
+		result = append(result, dto.Attendance{Attendance: *attendance, User: user})
 	}
 	return result, nil
 }
@@ -312,7 +312,7 @@ type CreateManualAttendanceInput struct {
 	Notes    *string `json:"notes"`
 }
 
-func CreateManualAttendance(input CreateManualAttendanceInput) (*modules.Attendance, *utils.AppError) {
+func CreateManualAttendance(input CreateManualAttendanceInput) (*dto.Attendance, *utils.AppError) {
 	dateValue := strings.TrimSpace(input.Date)
 	attendanceDate, err := time.ParseInLocation("2006-01-02", dateValue, locWIB)
 	if err != nil || attendanceDate.Format("2006-01-02") != dateValue {
@@ -412,7 +412,7 @@ func CreateManualAttendance(input CreateManualAttendanceInput) (*modules.Attenda
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mencatat absensi manual")
 	}
 
-	return &modules.Attendance{Attendance: *attendance, User: employee}, nil
+	return &dto.Attendance{Attendance: *attendance, User: employee}, nil
 }
 
 func parseManualAttendanceTime(value *string, attendanceDate time.Time) (*time.Time, *utils.AppError) {
@@ -463,7 +463,7 @@ type UpdateAttendanceInput struct {
 	Notes    *string `json:"notes"`
 }
 
-func UpdateAttendance(id string, input UpdateAttendanceInput) (*modules.Attendance, *utils.AppError) {
+func UpdateAttendance(id string, input UpdateAttendanceInput) (*dto.Attendance, *utils.AppError) {
 	attendanceID, err := parseDatabaseID(id)
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusNotFound, "Data absensi tidak ditemukan")
@@ -566,7 +566,7 @@ func UpdateAttendance(id string, input UpdateAttendanceInput) (*modules.Attendan
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal memperbarui data absensi")
 	}
 
-	response := &modules.Attendance{Attendance: *attendance}
+	response := &dto.Attendance{Attendance: *attendance}
 	if attendance.UserID != nil {
 		user, err := q.User.WithContext(context.Background()).Where(q.User.ID.Eq(*attendance.UserID)).First()
 		if err == nil {

@@ -9,14 +9,14 @@ import (
 	"app-netverse/constants"
 	"app-netverse/database/gen/models"
 	"app-netverse/database/gen/query"
-	"app-netverse/dto/modules"
+	"app-netverse/dto"
 	"app-netverse/utils"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
-func CreatePayment(customerID, _ uint, createdByID uint, paymentMethod string) (*modules.Payment, *utils.AppError) {
+func CreatePayment(customerID, _ uint, createdByID uint, paymentMethod string) (*dto.Payment, *utils.AppError) {
 	var payment *models.Payment
 	var appErr *utils.AppError
 	q := query.Use(config.DB)
@@ -116,7 +116,7 @@ func CreatePayment(customerID, _ uint, createdByID uint, paymentMethod string) (
 	return attachPaymentRelation(q, payment), nil
 }
 
-func GetCustomerPayments(customerID string) ([]modules.Payment, *utils.AppError) {
+func GetCustomerPayments(customerID string) ([]dto.Payment, *utils.AppError) {
 	customerID64, err := parseDatabaseID(customerID)
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusBadRequest, "ID pelanggan tidak valid")
@@ -130,7 +130,7 @@ func GetCustomerPayments(customerID string) ([]modules.Payment, *utils.AppError)
 	return attachPaymentRelations(q, payments), nil
 }
 
-func GetPaymentByID(id string) (*modules.Payment, *utils.AppError) {
+func GetPaymentByID(id string) (*dto.Payment, *utils.AppError) {
 	paymentID, err := parseDatabaseID(id)
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusNotFound, "Pembayaran tidak ditemukan")
@@ -143,7 +143,7 @@ func GetPaymentByID(id string) (*modules.Payment, *utils.AppError) {
 	return attachPaymentRelation(q, payment), nil
 }
 
-func GetAllPayments() ([]modules.Payment, *utils.AppError) {
+func GetAllPayments() ([]dto.Payment, *utils.AppError) {
 	q := query.Use(config.DB)
 	payments, err := q.Payment.WithContext(context.Background()).Order(q.Payment.CreatedAt.Desc()).Find()
 	if err != nil {
@@ -152,7 +152,7 @@ func GetAllPayments() ([]modules.Payment, *utils.AppError) {
 	return attachPaymentRelations(q, payments), nil
 }
 
-func UpdatePayment(id string, customerID, wifiPackageID uint, paymentMethod string) (*modules.Payment, *utils.AppError) {
+func UpdatePayment(id string, customerID, wifiPackageID uint, paymentMethod string) (*dto.Payment, *utils.AppError) {
 	paymentID, err := parseDatabaseID(id)
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusNotFound, "Pembayaran tidak ditemukan")
@@ -279,16 +279,16 @@ func DeletePayment(id string) *utils.AppError {
 	return nil
 }
 
-func attachPaymentRelations(q *query.Query, payments []*models.Payment) []modules.Payment {
-	result := make([]modules.Payment, 0, len(payments))
+func attachPaymentRelations(q *query.Query, payments []*models.Payment) []dto.Payment {
+	result := make([]dto.Payment, 0, len(payments))
 	for _, payment := range payments {
 		result = append(result, *attachPaymentRelation(q, payment))
 	}
 	return result
 }
 
-func attachPaymentRelation(q *query.Query, payment *models.Payment) *modules.Payment {
-	response := &modules.Payment{Payment: *payment}
+func attachPaymentRelation(q *query.Query, payment *models.Payment) *dto.Payment {
+	response := &dto.Payment{Payment: *payment}
 	if customer, err := q.User.WithContext(context.Background()).Where(q.User.ID.Eq(payment.CustomerID)).First(); err == nil {
 		response.Customer = customer
 	}

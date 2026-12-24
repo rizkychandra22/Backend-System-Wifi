@@ -8,7 +8,7 @@ import (
 	"app-netverse/constants"
 	"app-netverse/database/gen/models"
 	"app-netverse/database/gen/query"
-	"app-netverse/dto/modules"
+	"app-netverse/dto"
 	"app-netverse/utils"
 )
 
@@ -27,7 +27,7 @@ func CreateUser(name, phone string, role constants.Role, address *string, regist
 	return user, nil
 }
 
-func GetUsers(employeeID *uint) ([]modules.User, *utils.AppError) {
+func GetUsers(employeeID *uint) ([]dto.User, *utils.AppError) {
 	q := query.Use(config.DB)
 	usersQuery := q.User.WithContext(context.Background())
 	if employeeID != nil {
@@ -54,7 +54,7 @@ func GetAdminContact() (*models.User, *utils.AppError) {
 	return admin, nil
 }
 
-func GetUserByID(id string, employeeID *uint) (*modules.User, *utils.AppError) {
+func GetUserByID(id string, employeeID *uint) (*dto.User, *utils.AppError) {
 	userID, err := parseDatabaseID(id)
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusNotFound, "Pengguna tidak ditemukan")
@@ -145,7 +145,7 @@ func ResetUserIP(id string) *utils.AppError {
 	return nil
 }
 
-func attachRegisteredBy(q *query.Query, users []*models.User) []modules.User {
+func attachRegisteredBy(q *query.Query, users []*models.User) []dto.User {
 	registeredByIDs := make([]int64, 0, len(users))
 	for _, user := range users {
 		if user.RegisteredByID != nil {
@@ -163,9 +163,9 @@ func attachRegisteredBy(q *query.Query, users []*models.User) []modules.User {
 		}
 	}
 
-	result := make([]modules.User, 0, len(users))
+	result := make([]dto.User, 0, len(users))
 	for _, user := range users {
-		response := modules.User{User: *user}
+		response := dto.User{User: *user}
 		if user.RegisteredByID != nil {
 			response.RegisteredBy = registeredBy[*user.RegisteredByID]
 		}

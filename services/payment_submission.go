@@ -11,7 +11,7 @@ import (
 	"app-netverse/constants"
 	"app-netverse/database/gen/models"
 	"app-netverse/database/gen/query"
-	"app-netverse/dto/modules"
+	"app-netverse/dto"
 	"app-netverse/utils"
 
 	"gorm.io/gorm"
@@ -119,7 +119,7 @@ func GetCurrentBill(customerID uint) (*CurrentBill, *utils.AppError) {
 	return bill, nil
 }
 
-func CreatePaymentSubmission(customerID uint, method, proofPath string) (*modules.PaymentSubmission, *utils.AppError) {
+func CreatePaymentSubmission(customerID uint, method, proofPath string) (*dto.PaymentSubmission, *utils.AppError) {
 	method, valid := normalizeCustomerPaymentMethod(method)
 	if !valid {
 		return nil, utils.NewAppError(http.StatusBadRequest, "Metode pembayaran harus BCA, Dana, atau Qris")
@@ -203,7 +203,7 @@ func CreatePaymentSubmission(customerID uint, method, proofPath string) (*module
 	return attachPaymentSubmissionRelation(q, submission), nil
 }
 
-func GetPaymentSubmissions(status string, requesterID uint, requesterRole string) ([]modules.PaymentSubmission, *utils.AppError) {
+func GetPaymentSubmissions(status string, requesterID uint, requesterRole string) ([]dto.PaymentSubmission, *utils.AppError) {
 	q := query.Use(config.DB)
 	ctx := context.Background()
 	submissionsQuery := q.PaymentSubmission.WithContext(ctx)
@@ -217,7 +217,7 @@ func GetPaymentSubmissions(status string, requesterID uint, requesterRole string
 			customerIDs = append(customerIDs, customer.ID)
 		}
 		if len(customerIDs) == 0 {
-			return []modules.PaymentSubmission{}, nil
+			return []dto.PaymentSubmission{}, nil
 		}
 		submissionsQuery = submissionsQuery.Where(q.PaymentSubmission.CustomerID.In(customerIDs...))
 	}
@@ -267,7 +267,7 @@ func GetPaymentSubmissionProofPath(id string, requesterID uint, requesterRole st
 	return submission.ProofPath, nil
 }
 
-func ReviewPaymentSubmission(id string, reviewerID uint, reviewerRole, status, rejectionReason string) (*modules.PaymentSubmission, *utils.AppError) {
+func ReviewPaymentSubmission(id string, reviewerID uint, reviewerRole, status, rejectionReason string) (*dto.PaymentSubmission, *utils.AppError) {
 	status = strings.ToLower(strings.TrimSpace(status))
 	rejectionReason = strings.TrimSpace(rejectionReason)
 	if status != constants.PaymentSubmissionApproved && status != constants.PaymentSubmissionRejected {
@@ -393,16 +393,16 @@ func ReviewPaymentSubmission(id string, reviewerID uint, reviewerRole, status, r
 	return attachPaymentSubmissionRelation(q, submission), nil
 }
 
-func attachPaymentSubmissionRelations(q *query.Query, submissions []*models.PaymentSubmission) []modules.PaymentSubmission {
-	result := make([]modules.PaymentSubmission, 0, len(submissions))
+func attachPaymentSubmissionRelations(q *query.Query, submissions []*models.PaymentSubmission) []dto.PaymentSubmission {
+	result := make([]dto.PaymentSubmission, 0, len(submissions))
 	for _, submission := range submissions {
 		result = append(result, *attachPaymentSubmissionRelation(q, submission))
 	}
 	return result
 }
 
-func attachPaymentSubmissionRelation(q *query.Query, submission *models.PaymentSubmission) *modules.PaymentSubmission {
-	response := &modules.PaymentSubmission{PaymentSubmission: *submission}
+func attachPaymentSubmissionRelation(q *query.Query, submission *models.PaymentSubmission) *dto.PaymentSubmission {
+	response := &dto.PaymentSubmission{PaymentSubmission: *submission}
 	if customer, err := q.User.WithContext(context.Background()).Where(q.User.ID.Eq(submission.CustomerID)).First(); err == nil {
 		response.Customer = customer
 	}

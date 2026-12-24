@@ -1,4 +1,4 @@
-package modules
+package subscriptionDtoModules
 
 import "app-netverse/database/gen/models"
 

@@ -10,14 +10,14 @@ import (
 	"app-netverse/constants"
 	"app-netverse/database/gen/models"
 	"app-netverse/database/gen/query"
-	"app-netverse/dto/modules"
+	"app-netverse/dto"
 	"app-netverse/utils"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
-func CreateOrUpdateSubscription(customerID, wifiPackageID uint, billingDay int, nextDueDate time.Time, status string, createdByID uint) (*modules.Subscription, *utils.AppError) {
+func CreateOrUpdateSubscription(customerID, wifiPackageID uint, billingDay int, nextDueDate time.Time, status string, createdByID uint) (*dto.Subscription, *utils.AppError) {
 	if billingDay < 1 || billingDay > 31 {
 		return nil, utils.NewAppError(http.StatusBadRequest, "Tanggal penagihan harus antara 1 sampai 31")
 	}
@@ -121,7 +121,7 @@ func CreateOrUpdateSubscription(customerID, wifiPackageID uint, billingDay int, 
 	return attachSubscriptionRelations(q, subscription), nil
 }
 
-func GetSubscriptionByCustomerID(customerID string) (*modules.Subscription, *utils.AppError) {
+func GetSubscriptionByCustomerID(customerID string) (*dto.Subscription, *utils.AppError) {
 	customerID64, err := parseDatabaseID(customerID)
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusBadRequest, "ID pelanggan tidak valid")
@@ -138,13 +138,13 @@ func GetSubscriptionByCustomerID(customerID string) (*modules.Subscription, *uti
 	return attachSubscriptionRelations(q, subscription), nil
 }
 
-func GetAllSubscriptions() ([]modules.Subscription, *utils.AppError) {
+func GetAllSubscriptions() ([]dto.Subscription, *utils.AppError) {
 	q := query.Use(config.DB)
 	subscriptions, err := q.Subscription.WithContext(context.Background()).Order(q.Subscription.CreatedAt.Desc()).Find()
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mengambil semua data langganan")
 	}
-	result := make([]modules.Subscription, 0, len(subscriptions))
+	result := make([]dto.Subscription, 0, len(subscriptions))
 	for _, subscription := range subscriptions {
 		result = append(result, *attachSubscriptionRelations(q, subscription))
 	}

@@ -9,11 +9,11 @@ import (
 	"app-netverse/config"
 	"app-netverse/database/gen/models"
 	"app-netverse/database/gen/query"
-	"app-netverse/dto/modules"
+	"app-netverse/dto"
 	"app-netverse/utils"
 )
 
-func CreateOvertime(userID uint, title, description, date string, startTime, endTime time.Time) (*modules.Overtime, *utils.AppError) {
+func CreateOvertime(userID uint, title, description, date string, startTime, endTime time.Time) (*dto.Overtime, *utils.AppError) {
 	durationMinutes := endTime.Sub(startTime).Minutes()
 	if durationMinutes < 0 {
 		return nil, utils.NewAppError(http.StatusBadRequest, "Waktu selesai harus lebih besar dari waktu mulai")
@@ -39,7 +39,7 @@ func CreateOvertime(userID uint, title, description, date string, startTime, end
 	return attachOvertimeUser(q, overtime), nil
 }
 
-func GetAllOvertimes() ([]modules.Overtime, *utils.AppError) {
+func GetAllOvertimes() ([]dto.Overtime, *utils.AppError) {
 	q := query.Use(config.DB)
 	overtimes, err := q.Overtime.WithContext(context.Background()).
 		Order(q.Overtime.Date.Desc(), q.Overtime.StartTime.Desc()).Find()
@@ -49,7 +49,7 @@ func GetAllOvertimes() ([]modules.Overtime, *utils.AppError) {
 	return attachOvertimeUsers(q, overtimes), nil
 }
 
-func GetUserOvertimes(userID uint) ([]modules.Overtime, *utils.AppError) {
+func GetUserOvertimes(userID uint) ([]dto.Overtime, *utils.AppError) {
 	q := query.Use(config.DB)
 	overtimes, err := q.Overtime.WithContext(context.Background()).
 		Where(q.Overtime.UserID.Eq(databaseIDFromUint(userID))).
@@ -60,7 +60,7 @@ func GetUserOvertimes(userID uint) ([]modules.Overtime, *utils.AppError) {
 	return attachOvertimeUsers(q, overtimes), nil
 }
 
-func GetOvertimeByID(id string) (*modules.Overtime, *utils.AppError) {
+func GetOvertimeByID(id string) (*dto.Overtime, *utils.AppError) {
 	overtimeID, err := parseDatabaseID(id)
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusNotFound, "Data lembur tidak ditemukan")
@@ -73,7 +73,7 @@ func GetOvertimeByID(id string) (*modules.Overtime, *utils.AppError) {
 	return attachOvertimeUser(q, overtime), nil
 }
 
-func UpdateOvertime(id string, title, description, date string, startTime, endTime time.Time, userID uint) (*modules.Overtime, *utils.AppError) {
+func UpdateOvertime(id string, title, description, date string, startTime, endTime time.Time, userID uint) (*dto.Overtime, *utils.AppError) {
 	overtimeID, err := parseDatabaseID(id)
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusNotFound, "Data lembur tidak ditemukan")
@@ -120,7 +120,7 @@ func DeleteOvertime(id string) *utils.AppError {
 	return nil
 }
 
-func attachOvertimeUsers(q *query.Query, overtimes []*models.Overtime) []modules.Overtime {
+func attachOvertimeUsers(q *query.Query, overtimes []*models.Overtime) []dto.Overtime {
 	userIDs := make([]int64, 0, len(overtimes))
 	for _, overtime := range overtimes {
 		userIDs = append(userIDs, overtime.UserID)
@@ -135,14 +135,14 @@ func attachOvertimeUsers(q *query.Query, overtimes []*models.Overtime) []modules
 		}
 	}
 
-	result := make([]modules.Overtime, 0, len(overtimes))
+	result := make([]dto.Overtime, 0, len(overtimes))
 	for _, overtime := range overtimes {
-		result = append(result, modules.Overtime{Overtime: *overtime, User: usersByID[overtime.UserID]})
+		result = append(result, dto.Overtime{Overtime: *overtime, User: usersByID[overtime.UserID]})
 	}
 	return result
 }
 
-func attachOvertimeUser(q *query.Query, overtime *models.Overtime) *modules.Overtime {
+func attachOvertimeUser(q *query.Query, overtime *models.Overtime) *dto.Overtime {
 	users := attachOvertimeUsers(q, []*models.Overtime{overtime})
 	return &users[0]
 }

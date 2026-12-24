@@ -5,11 +5,11 @@ import (
 
 	"app-netverse/database/gen/models"
 	"app-netverse/database/gen/query"
-	"app-netverse/dto/modules"
+	"app-netverse/dto"
 )
 
-func attachSubscriptionRelations(q *query.Query, subscription *models.Subscription) *modules.Subscription {
-	response := &modules.Subscription{Subscription: *subscription}
+func attachSubscriptionRelations(q *query.Query, subscription *models.Subscription) *dto.Subscription {
+	response := &dto.Subscription{Subscription: *subscription}
 	users := make([]int64, 0, 2)
 	users = append(users, subscription.CustomerID)
 	if subscription.CreatedByID != nil {

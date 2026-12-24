@@ -1,10 +1,10 @@
 package services
 
 import (
-	"app-netverse/dto/modules"
+	"app-netverse/dto"
 	"app-netverse/utils"
 )
 
-func GetCustomerSubscription(customerID string) (*modules.Subscription, *utils.AppError) {
+func GetCustomerSubscription(customerID string) (*dto.Subscription, *utils.AppError) {
 	return GetSubscriptionByCustomerID(customerID)
 }

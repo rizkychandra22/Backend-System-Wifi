@@ -10,14 +10,14 @@ import (
 	"app-netverse/constants"
 	"app-netverse/database/gen/models"
 	"app-netverse/database/gen/query"
-	"app-netverse/dto/modules"
+	"app-netverse/dto"
 	"app-netverse/utils"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
-func GetMySubscription(customerID uint) (*modules.Subscription, *utils.AppError) {
+func GetMySubscription(customerID uint) (*dto.Subscription, *utils.AppError) {
 	subscription, appErr := GetSubscriptionByCustomerID(strconv.FormatUint(uint64(customerID), 10))
 	if appErr != nil || subscription == nil {
 		return nil, appErr
@@ -25,7 +25,7 @@ func GetMySubscription(customerID uint) (*modules.Subscription, *utils.AppError)
 	return subscription, nil
 }
 
-func StartCustomerSubscription(customerID, wifiPackageID uint) (*modules.Subscription, *utils.AppError) {
+func StartCustomerSubscription(customerID, wifiPackageID uint) (*dto.Subscription, *utils.AppError) {
 	var subscription *models.Subscription
 	var appErr *utils.AppError
 	q := query.Use(config.DB)
@@ -108,7 +108,7 @@ func StartCustomerSubscription(customerID, wifiPackageID uint) (*modules.Subscri
 	return attachSubscriptionRelations(q, subscription), nil
 }
 
-func CancelCustomerSubscription(customerID uint) (*modules.Subscription, *utils.AppError) {
+func CancelCustomerSubscription(customerID uint) (*dto.Subscription, *utils.AppError) {
 	var subscription *models.Subscription
 	var appErr *utils.AppError
 	q := query.Use(config.DB)

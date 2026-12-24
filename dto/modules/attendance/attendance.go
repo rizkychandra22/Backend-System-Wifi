@@ -1,8 +1,8 @@
-package modules
+package attendanceDtoModules
 
 import "app-netverse/database/gen/models"
 
-type Overtime struct {
-	models.Overtime
+type Attendance struct {
+	models.Attendance
 	User *models.User `json:"user,omitempty"`
 }

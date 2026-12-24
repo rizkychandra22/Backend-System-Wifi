@@ -1,4 +1,4 @@
-package modules
+package allowanceDtoModules
 
 import "app-netverse/database/gen/models"
 
