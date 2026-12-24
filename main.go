@@ -20,9 +20,7 @@ func main() {
 	}
 
 	database.AutoMigrate(app.DB)
-
-	jobs.AttendanceScheduler.Start()
-	jobs.Backfill.Run()
+	jobs.InitializeJobs()
 
 	r := gin.Default()
 	r.Use(
