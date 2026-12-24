@@ -1,7 +1,7 @@
 package handlers
 
 import (
-	"app-netverse/database"
+	"app-netverse/constants"
 	"app-netverse/services"
 	"app-netverse/utils"
 	"fmt"
@@ -169,7 +169,7 @@ func GetCustomerPayments(c *gin.Context) {
 	}
 	userRole := userRoleClaim.(string)
 
-	if userRole == string(database.RoleCustomer) {
+	if userRole == string(constants.RoleCustomer) {
 		userIDClaim, _ := c.Get("userID")
 		userID := uint(userIDClaim.(float64))
 

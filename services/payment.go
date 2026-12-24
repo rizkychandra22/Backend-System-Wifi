@@ -6,7 +6,7 @@ import (
 	"net/http"
 
 	"app-netverse/config"
-	"app-netverse/database"
+	"app-netverse/constants"
 	"app-netverse/database/gen/models"
 	"app-netverse/database/gen/query"
 	"app-netverse/dto/modules"
@@ -29,7 +29,7 @@ func CreatePayment(customerID, _ uint, createdByID uint, paymentMethod string) (
 			appErr = utils.NewAppError(http.StatusNotFound, "Pelanggan tidak ditemukan")
 			return err
 		}
-		if customer.Role != string(database.RoleCustomer) {
+		if customer.Role != string(constants.RoleCustomer) {
 			appErr = utils.NewAppError(http.StatusBadRequest, "Pengguna bukan pelanggan")
 			return errors.New(appErr.Message)
 		}
@@ -48,7 +48,7 @@ func CreatePayment(customerID, _ uint, createdByID uint, paymentMethod string) (
 		period := billingDate(subscription.NextDueDate)
 
 		_, err = tx.PaymentSubmission.WithContext(ctx).
-			Where(tx.PaymentSubmission.CustomerID.Eq(customerID64), tx.PaymentSubmission.BillingPeriod.Eq(period), tx.PaymentSubmission.Status.Eq(database.PaymentSubmissionPending)).First()
+			Where(tx.PaymentSubmission.CustomerID.Eq(customerID64), tx.PaymentSubmission.BillingPeriod.Eq(period), tx.PaymentSubmission.Status.Eq(constants.PaymentSubmissionPending)).First()
 		if err == nil {
 			appErr = utils.NewAppError(http.StatusConflict, "Bukti pembayaran bulan ini masih menunggu pemeriksaan")
 			return errors.New(appErr.Message)
@@ -170,7 +170,7 @@ func UpdatePayment(id string, customerID, wifiPackageID uint, paymentMethod stri
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusNotFound, "Pelanggan tidak ditemukan")
 	}
-	if customer.Role != string(database.RoleCustomer) {
+	if customer.Role != string(constants.RoleCustomer) {
 		return nil, utils.NewAppError(http.StatusBadRequest, "Pengguna bukan pelanggan")
 	}
 	if payment.BillingPeriod != nil && (payment.CustomerID != databaseIDFromUint(customerID) || payment.WifiPackageID != databaseIDFromUint(wifiPackageID)) {

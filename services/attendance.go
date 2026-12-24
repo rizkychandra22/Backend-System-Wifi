@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"app-netverse/config"
-	"app-netverse/database"
+	"app-netverse/constants"
 	"app-netverse/database/gen/models"
 	"app-netverse/database/gen/query"
 	"app-netverse/dto/modules"
@@ -70,7 +70,7 @@ func ClockIn(userID float64, lat, lng float64) (*models.Attendance, *utils.AppEr
 	q := query.Use(config.DB)
 	ctx := context.Background()
 	if _, err := q.Attendance.WithContext(ctx).
-		Where(q.Attendance.Date.Eq(dateStr), q.Attendance.Status.Eq(database.AttendanceStatusHoliday)).First(); err == nil {
+		Where(q.Attendance.Date.Eq(dateStr), q.Attendance.Status.Eq(constants.AttendanceStatusHoliday)).First(); err == nil {
 		return nil, utils.NewAppError(http.StatusForbidden, "Hari ini sudah dinyatakan libur karena tidak ada yang absen masuk hingga jam 12:00")
 	}
 
@@ -121,7 +121,7 @@ func ClockIn(userID float64, lat, lng float64) (*models.Attendance, *utils.AppEr
 		Grade:      &gradeValue,
 		ClockInLat: &lat,
 		ClockInLng: &lng,
-		Status:     database.AttendanceStatusProcess,
+		Status:     constants.AttendanceStatusProcess,
 	}
 
 	if err := q.Attendance.WithContext(ctx).Create(&attendance); err != nil {
@@ -145,7 +145,7 @@ func ClockOut(userID float64, lat, lng float64) (*models.Attendance, *utils.AppE
 
 	q := query.Use(config.DB)
 	attendance, err := q.Attendance.WithContext(context.Background()).
-		Where(q.Attendance.UserID.Eq(int64(userID)), q.Attendance.Date.Eq(dateStr), q.Attendance.Status.Eq(database.AttendanceStatusProcess)).First()
+		Where(q.Attendance.UserID.Eq(int64(userID)), q.Attendance.Date.Eq(dateStr), q.Attendance.Status.Eq(constants.AttendanceStatusProcess)).First()
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusNotFound, "Anda belum melakukan absen masuk hari ini")
 	}
@@ -178,7 +178,7 @@ func ClockOut(userID float64, lat, lng float64) (*models.Attendance, *utils.AppE
 	attendance.ClockOut = &now
 	attendance.ClockOutLat = &lat
 	attendance.ClockOutLng = &lng
-	attendance.Status = database.AttendanceStatusPresent
+	attendance.Status = constants.AttendanceStatusPresent
 
 	if err := q.Attendance.WithContext(context.Background()).Save(attendance); err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mencatat absen keluar")
@@ -199,7 +199,7 @@ func RequestIzin(userID float64, notes string) (*models.Attendance, *utils.AppEr
 
 	if err == nil {
 		// Mid-day izin (Sudah absen masuk)
-		if existing.Status != database.AttendanceStatusProcess {
+		if existing.Status != constants.AttendanceStatusProcess {
 			return nil, utils.NewAppError(http.StatusConflict, "Status absen tidak valid untuk mengajukan izin (sudah selesai atau libur)")
 		}
 
@@ -208,7 +208,7 @@ func RequestIzin(userID float64, notes string) (*models.Attendance, *utils.AppEr
 			return nil, utils.NewAppError(http.StatusForbidden, "Izin setengah hari (Halfday) hanya dapat diajukan setelah batas jam 12:00 siang.")
 		}
 
-		existing.Status = database.AttendanceStatusLeave
+		existing.Status = constants.AttendanceStatusLeave
 		existing.ClockOut = &now
 		if existing.Notes == nil || *existing.Notes == "" {
 			existing.Notes = &notes
@@ -234,7 +234,7 @@ func RequestIzin(userID float64, notes string) (*models.Attendance, *utils.AppEr
 		attendance := models.Attendance{
 			UserID: &uid,
 			Date:   dateStr,
-			Status: database.AttendanceStatusLeave,
+			Status: constants.AttendanceStatusLeave,
 			Notes:  &notes,
 		}
 
@@ -272,7 +272,7 @@ func GetAttendanceHistory(userID float64) ([]models.Attendance, *utils.AppError)
 
 func GetAllAttendance() ([]modules.Attendance, *utils.AppError) {
 	q := query.Use(config.DB)
-	users, err := q.User.WithContext(context.Background()).Where(q.User.Role.Eq(string(database.RoleEmployee))).Find()
+	users, err := q.User.WithContext(context.Background()).Where(q.User.Role.Eq(string(constants.RoleEmployee))).Find()
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mengambil data absen")
 	}
@@ -326,7 +326,7 @@ func CreateManualAttendance(input CreateManualAttendanceInput) (*modules.Attenda
 
 	q := query.Use(config.DB)
 	employee, err := q.User.WithContext(context.Background()).
-		Where(q.User.ID.Eq(databaseIDFromUint(input.UserID)), q.User.Role.Eq(string(database.RoleEmployee))).First()
+		Where(q.User.ID.Eq(databaseIDFromUint(input.UserID)), q.User.Role.Eq(string(constants.RoleEmployee))).First()
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, utils.NewAppError(http.StatusNotFound, "Karyawan tidak ditemukan")
@@ -358,25 +358,25 @@ func CreateManualAttendance(input CreateManualAttendanceInput) (*modules.Attenda
 		return nil, utils.NewAppError(http.StatusBadRequest, "Jam keluar harus setelah jam masuk")
 	}
 
-	status := database.AttendanceStatusProcess
+	status := constants.AttendanceStatusProcess
 	if input.Status != nil && strings.TrimSpace(string(*input.Status)) != "" {
 		status = strings.TrimSpace(*input.Status)
 	} else if clockIn != nil && clockOut != nil {
-		status = database.AttendanceStatusPresent
+		status = constants.AttendanceStatusPresent
 	} else if clockIn == nil {
 		return nil, utils.NewAppError(http.StatusBadRequest, "Status wajib diisi jika jam masuk tidak tersedia")
 	}
 
 	switch status {
-	case database.AttendanceStatusPresent:
+	case constants.AttendanceStatusPresent:
 		if clockIn == nil || clockOut == nil {
 			return nil, utils.NewAppError(http.StatusBadRequest, "Status Hadir memerlukan jam masuk dan jam keluar")
 		}
-	case database.AttendanceStatusProcess:
+	case constants.AttendanceStatusProcess:
 		if clockIn == nil || clockOut != nil {
 			return nil, utils.NewAppError(http.StatusBadRequest, "Status Proses memerlukan jam masuk tanpa jam keluar")
 		}
-	case database.AttendanceStatusLeave:
+	case constants.AttendanceStatusLeave:
 		// Izin dapat dicatat tanpa jam, atau sebagai izin setengah hari dengan jam.
 	default:
 		return nil, utils.NewAppError(http.StatusBadRequest, "Status absensi harus Hadir, Proses, atau Izin")
@@ -551,9 +551,9 @@ func UpdateAttendance(id string, input UpdateAttendanceInput) (*modules.Attendan
 		attendance.Status = strings.TrimSpace(*input.Status)
 	} else {
 		if attendance.ClockIn != nil && attendance.ClockOut != nil {
-			attendance.Status = database.AttendanceStatusPresent
+			attendance.Status = constants.AttendanceStatusPresent
 		} else if attendance.ClockIn != nil && attendance.ClockOut == nil {
-			attendance.Status = database.AttendanceStatusProcess
+			attendance.Status = constants.AttendanceStatusProcess
 		}
 	}
 

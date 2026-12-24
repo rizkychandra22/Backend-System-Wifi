@@ -5,14 +5,14 @@ import (
 	"net/http"
 
 	"app-netverse/config"
-	"app-netverse/database"
+	"app-netverse/constants"
 	"app-netverse/database/gen/models"
 	"app-netverse/database/gen/query"
 	"app-netverse/dto/modules"
 	"app-netverse/utils"
 )
 
-func CreateUser(name, phone string, role database.Role, address *string, registeredByID *uint) (*models.User, *utils.AppError) {
+func CreateUser(name, phone string, role constants.Role, address *string, registeredByID *uint) (*models.User, *utils.AppError) {
 	user := &models.User{
 		Name:           name,
 		Phone:          phone,
@@ -32,7 +32,7 @@ func GetUsers(employeeID *uint) ([]modules.User, *utils.AppError) {
 	usersQuery := q.User.WithContext(context.Background())
 	if employeeID != nil {
 		usersQuery = usersQuery.Where(
-			q.User.Role.Eq(string(database.RoleCustomer)),
+			q.User.Role.Eq(string(constants.RoleCustomer)),
 			q.User.RegisteredByID.Eq(databaseIDFromUint(*employeeID)),
 		)
 	}
@@ -47,7 +47,7 @@ func GetUsers(employeeID *uint) ([]modules.User, *utils.AppError) {
 func GetAdminContact() (*models.User, *utils.AppError) {
 	q := query.Use(config.DB)
 	admin, err := q.User.WithContext(context.Background()).
-		Where(q.User.Role.Eq(string(database.RoleAdmin))).First()
+		Where(q.User.Role.Eq(string(constants.RoleAdmin))).First()
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusNotFound, "Admin tidak ditemukan")
 	}
@@ -64,7 +64,7 @@ func GetUserByID(id string, employeeID *uint) (*modules.User, *utils.AppError) {
 	usersQuery := q.User.WithContext(context.Background()).Where(q.User.ID.Eq(userID))
 	if employeeID != nil {
 		usersQuery = usersQuery.Where(
-			q.User.Role.Eq(string(database.RoleCustomer)),
+			q.User.Role.Eq(string(constants.RoleCustomer)),
 			q.User.RegisteredByID.Eq(databaseIDFromUint(*employeeID)),
 		)
 	}
@@ -76,7 +76,7 @@ func GetUserByID(id string, employeeID *uint) (*modules.User, *utils.AppError) {
 	return &users[0], nil
 }
 
-func UpdateUser(id string, name, phone *string, role *database.Role, address *string, employeeID *uint) (*models.User, *utils.AppError) {
+func UpdateUser(id string, name, phone *string, role *constants.Role, address *string, employeeID *uint) (*models.User, *utils.AppError) {
 	userID, err := parseDatabaseID(id)
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusNotFound, "Pengguna tidak ditemukan")

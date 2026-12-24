@@ -7,7 +7,7 @@ import (
 	"strconv"
 
 	"app-netverse/config"
-	"app-netverse/database"
+	"app-netverse/constants"
 	"app-netverse/database/gen/models"
 	"app-netverse/database/gen/query"
 	"app-netverse/dto/modules"
@@ -38,7 +38,7 @@ func StartCustomerSubscription(customerID, wifiPackageID uint) (*modules.Subscri
 			appErr = utils.NewAppError(http.StatusNotFound, "Pelanggan tidak ditemukan")
 			return err
 		}
-		if customer.Role != string(database.RoleCustomer) {
+		if customer.Role != string(constants.RoleCustomer) {
 			appErr = utils.NewAppError(http.StatusForbidden, "Hanya customer yang dapat memulai langganan sendiri")
 			return errors.New(appErr.Message)
 		}
@@ -51,7 +51,7 @@ func StartCustomerSubscription(customerID, wifiPackageID uint) (*modules.Subscri
 		}
 
 		_, err = tx.PaymentSubmission.WithContext(ctx).
-			Where(tx.PaymentSubmission.CustomerID.Eq(customerID64), tx.PaymentSubmission.Status.Eq(database.PaymentSubmissionPending)).First()
+			Where(tx.PaymentSubmission.CustomerID.Eq(customerID64), tx.PaymentSubmission.Status.Eq(constants.PaymentSubmissionPending)).First()
 		if err == nil {
 			appErr = utils.NewAppError(http.StatusConflict, "Selesaikan pemeriksaan pembayaran yang masih menunggu sebelum memulai langganan")
 			return errors.New(appErr.Message)
@@ -121,7 +121,7 @@ func CancelCustomerSubscription(customerID uint) (*modules.Subscription, *utils.
 			appErr = utils.NewAppError(http.StatusNotFound, "Pelanggan tidak ditemukan")
 			return err
 		}
-		if customer.Role != string(database.RoleCustomer) {
+		if customer.Role != string(constants.RoleCustomer) {
 			appErr = utils.NewAppError(http.StatusForbidden, "Hanya customer yang dapat membatalkan langganan sendiri")
 			return errors.New(appErr.Message)
 		}
@@ -138,7 +138,7 @@ func CancelCustomerSubscription(customerID uint) (*modules.Subscription, *utils.
 		}
 
 		_, err = tx.PaymentSubmission.WithContext(ctx).
-			Where(tx.PaymentSubmission.CustomerID.Eq(customerID64), tx.PaymentSubmission.Status.Eq(database.PaymentSubmissionPending)).First()
+			Where(tx.PaymentSubmission.CustomerID.Eq(customerID64), tx.PaymentSubmission.Status.Eq(constants.PaymentSubmissionPending)).First()
 		if err == nil {
 			appErr = utils.NewAppError(http.StatusConflict, "Langganan belum dapat dibatalkan karena bukti pembayaran masih menunggu pemeriksaan")
 			return errors.New(appErr.Message)

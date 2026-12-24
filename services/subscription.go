@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"app-netverse/config"
-	"app-netverse/database"
+	"app-netverse/constants"
 	"app-netverse/database/gen/models"
 	"app-netverse/database/gen/query"
 	"app-netverse/dto/modules"
@@ -38,7 +38,7 @@ func CreateOrUpdateSubscription(customerID, wifiPackageID uint, billingDay int, 
 			appErr = utils.NewAppError(http.StatusNotFound, "Pelanggan tidak ditemukan")
 			return err
 		}
-		if customer.Role != string(database.RoleCustomer) {
+		if customer.Role != string(constants.RoleCustomer) {
 			appErr = utils.NewAppError(http.StatusBadRequest, "Pengguna terpilih bukan merupakan pelanggan")
 			return errors.New(appErr.Message)
 		}
@@ -57,7 +57,7 @@ func CreateOrUpdateSubscription(customerID, wifiPackageID uint, billingDay int, 
 		}
 		if err == nil {
 			_, pendingErr := tx.PaymentSubmission.WithContext(ctx).
-				Where(tx.PaymentSubmission.CustomerID.Eq(customerID64), tx.PaymentSubmission.Status.Eq(database.PaymentSubmissionPending)).First()
+				Where(tx.PaymentSubmission.CustomerID.Eq(customerID64), tx.PaymentSubmission.Status.Eq(constants.PaymentSubmissionPending)).First()
 			if pendingErr == nil {
 				appErr = utils.NewAppError(http.StatusConflict, "Selesaikan pemeriksaan pembayaran yang masih menunggu sebelum mengubah langganan")
 				return errors.New(appErr.Message)
@@ -171,7 +171,7 @@ func DeleteSubscription(id string) *utils.AppError {
 			return err
 		}
 		_, err = tx.PaymentSubmission.WithContext(ctx).
-			Where(tx.PaymentSubmission.CustomerID.Eq(subscription.CustomerID), tx.PaymentSubmission.Status.Eq(database.PaymentSubmissionPending)).First()
+			Where(tx.PaymentSubmission.CustomerID.Eq(subscription.CustomerID), tx.PaymentSubmission.Status.Eq(constants.PaymentSubmissionPending)).First()
 		if err == nil {
 			appErr = utils.NewAppError(http.StatusConflict, "Selesaikan pemeriksaan pembayaran yang masih menunggu sebelum menghapus langganan")
 			return errors.New(appErr.Message)

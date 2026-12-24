@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"app-netverse/config"
-	"app-netverse/database"
+	"app-netverse/constants"
 	"app-netverse/database/gen/models"
 	"app-netverse/database/gen/query"
 	"app-netverse/dto/modules"
@@ -93,9 +93,9 @@ func GetCurrentBill(customerID uint) (*CurrentBill, *utils.AppError) {
 	}
 
 	pending, err := q.PaymentSubmission.WithContext(context.Background()).
-		Where(q.PaymentSubmission.CustomerID.Eq(customerID64), q.PaymentSubmission.BillingPeriod.Eq(period), q.PaymentSubmission.Status.Eq(database.PaymentSubmissionPending)).First()
+		Where(q.PaymentSubmission.CustomerID.Eq(customerID64), q.PaymentSubmission.BillingPeriod.Eq(period), q.PaymentSubmission.Status.Eq(constants.PaymentSubmissionPending)).First()
 	if err == nil {
-		bill.Status = database.PaymentSubmissionPending
+		bill.Status = constants.PaymentSubmissionPending
 		bill.CanSubmit = false
 		submissionID := uint(pending.ID)
 		bill.SubmissionID = &submissionID
@@ -106,10 +106,10 @@ func GetCurrentBill(customerID uint) (*CurrentBill, *utils.AppError) {
 	}
 
 	rejected, err := q.PaymentSubmission.WithContext(context.Background()).
-		Where(q.PaymentSubmission.CustomerID.Eq(customerID64), q.PaymentSubmission.BillingPeriod.Eq(period), q.PaymentSubmission.Status.Eq(database.PaymentSubmissionRejected)).
+		Where(q.PaymentSubmission.CustomerID.Eq(customerID64), q.PaymentSubmission.BillingPeriod.Eq(period), q.PaymentSubmission.Status.Eq(constants.PaymentSubmissionRejected)).
 		Order(q.PaymentSubmission.CreatedAt.Desc()).First()
 	if err == nil {
-		bill.Status = database.PaymentSubmissionRejected
+		bill.Status = constants.PaymentSubmissionRejected
 		submissionID := uint(rejected.ID)
 		bill.SubmissionID = &submissionID
 		bill.RejectionReason = rejected.RejectionReason
@@ -137,7 +137,7 @@ func CreatePaymentSubmission(customerID uint, method, proofPath string) (*module
 			appErr = utils.NewAppError(http.StatusNotFound, "Customer tidak ditemukan")
 			return err
 		}
-		if customer.Role != string(database.RoleCustomer) {
+		if customer.Role != string(constants.RoleCustomer) {
 			appErr = utils.NewAppError(http.StatusForbidden, "Hanya customer yang dapat mengirim bukti pembayaran")
 			return errors.New(appErr.Message)
 		}
@@ -165,7 +165,7 @@ func CreatePaymentSubmission(customerID uint, method, proofPath string) (*module
 			return err
 		}
 		_, err = tx.PaymentSubmission.WithContext(ctx).
-			Where(tx.PaymentSubmission.CustomerID.Eq(customerID64), tx.PaymentSubmission.BillingPeriod.Eq(period), tx.PaymentSubmission.Status.Eq(database.PaymentSubmissionPending)).First()
+			Where(tx.PaymentSubmission.CustomerID.Eq(customerID64), tx.PaymentSubmission.BillingPeriod.Eq(period), tx.PaymentSubmission.Status.Eq(constants.PaymentSubmissionPending)).First()
 		if err == nil {
 			appErr = utils.NewAppError(http.StatusConflict, "Bukti pembayaran bulan ini masih menunggu pemeriksaan")
 			return errors.New(appErr.Message)
@@ -186,7 +186,7 @@ func CreatePaymentSubmission(customerID uint, method, proofPath string) (*module
 			TotalAmount:    totalAmount,
 			PaymentMethod:  method,
 			ProofPath:      proofPath,
-			Status:         database.PaymentSubmissionPending,
+			Status:         constants.PaymentSubmissionPending,
 		}
 		if err := tx.PaymentSubmission.WithContext(ctx).Create(submission); err != nil {
 			appErr = utils.NewAppError(http.StatusInternalServerError, "Gagal menyimpan pembayaran")
@@ -207,7 +207,7 @@ func GetPaymentSubmissions(status string, requesterID uint, requesterRole string
 	q := query.Use(config.DB)
 	ctx := context.Background()
 	submissionsQuery := q.PaymentSubmission.WithContext(ctx)
-	if requesterRole == string(database.RoleEmployee) {
+	if requesterRole == string(constants.RoleEmployee) {
 		customers, err := q.User.WithContext(ctx).Where(q.User.RegisteredByID.Eq(databaseIDFromUint(requesterID))).Find()
 		if err != nil {
 			return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal memeriksa pelanggan karyawan")
@@ -223,7 +223,7 @@ func GetPaymentSubmissions(status string, requesterID uint, requesterRole string
 	}
 	if status != "" {
 		switch status {
-		case database.PaymentSubmissionPending, database.PaymentSubmissionApproved, database.PaymentSubmissionRejected:
+		case constants.PaymentSubmissionPending, constants.PaymentSubmissionApproved, constants.PaymentSubmissionRejected:
 			submissionsQuery = submissionsQuery.Where(q.PaymentSubmission.Status.Eq(status))
 		default:
 			return nil, utils.NewAppError(http.StatusBadRequest, "Filter status tidak valid")
@@ -249,13 +249,13 @@ func GetPaymentSubmissionProofPath(id string, requesterID uint, requesterRole st
 		}
 		return "", utils.NewAppError(http.StatusInternalServerError, "Gagal mengambil bukti pembayaran")
 	}
-	if requesterRole == string(database.RoleCustomer) && submission.CustomerID != databaseIDFromUint(requesterID) {
+	if requesterRole == string(constants.RoleCustomer) && submission.CustomerID != databaseIDFromUint(requesterID) {
 		return "", utils.NewAppError(http.StatusForbidden, "Anda tidak memiliki akses ke bukti pembayaran ini")
 	}
-	if requesterRole != string(database.RoleCustomer) && requesterRole != string(database.RoleAdmin) && requesterRole != string(database.RoleEmployee) {
+	if requesterRole != string(constants.RoleCustomer) && requesterRole != string(constants.RoleAdmin) && requesterRole != string(constants.RoleEmployee) {
 		return "", utils.NewAppError(http.StatusForbidden, "Anda tidak memiliki akses ke bukti pembayaran ini")
 	}
-	if requesterRole == string(database.RoleEmployee) {
+	if requesterRole == string(constants.RoleEmployee) {
 		customer, err := q.User.WithContext(context.Background()).Where(q.User.ID.Eq(submission.CustomerID)).First()
 		if err != nil {
 			return "", utils.NewAppError(http.StatusNotFound, "Customer pengajuan tidak ditemukan")
@@ -270,10 +270,10 @@ func GetPaymentSubmissionProofPath(id string, requesterID uint, requesterRole st
 func ReviewPaymentSubmission(id string, reviewerID uint, reviewerRole, status, rejectionReason string) (*modules.PaymentSubmission, *utils.AppError) {
 	status = strings.ToLower(strings.TrimSpace(status))
 	rejectionReason = strings.TrimSpace(rejectionReason)
-	if status != database.PaymentSubmissionApproved && status != database.PaymentSubmissionRejected {
+	if status != constants.PaymentSubmissionApproved && status != constants.PaymentSubmissionRejected {
 		return nil, utils.NewAppError(http.StatusBadRequest, "Status review harus approved atau rejected")
 	}
-	if status == database.PaymentSubmissionRejected && rejectionReason == "" {
+	if status == constants.PaymentSubmissionRejected && rejectionReason == "" {
 		return nil, utils.NewAppError(http.StatusBadRequest, "Alasan penolakan wajib diisi")
 	}
 	if len(rejectionReason) > 1000 {
@@ -306,11 +306,11 @@ func ReviewPaymentSubmission(id string, reviewerID uint, reviewerRole, status, r
 			appErr = utils.NewAppError(http.StatusNotFound, "Pengajuan pembayaran tidak ditemukan")
 			return err
 		}
-		if submission.Status != database.PaymentSubmissionPending {
+		if submission.Status != constants.PaymentSubmissionPending {
 			appErr = utils.NewAppError(http.StatusConflict, "Pengajuan pembayaran ini sudah diproses")
 			return errors.New(appErr.Message)
 		}
-		if reviewerRole == string(database.RoleEmployee) {
+		if reviewerRole == string(constants.RoleEmployee) {
 			customer, err := tx.User.WithContext(ctx).Where(tx.User.ID.Eq(submission.CustomerID)).First()
 			if err != nil {
 				appErr = utils.NewAppError(http.StatusNotFound, "Customer pengajuan tidak ditemukan")
@@ -325,7 +325,7 @@ func ReviewPaymentSubmission(id string, reviewerID uint, reviewerRole, status, r
 			appErr = utils.NewAppError(http.StatusConflict, "Data langganan tidak cocok dengan pengajuan pembayaran")
 			return errors.New(appErr.Message)
 		}
-		if status == database.PaymentSubmissionApproved && (subscription.Status == nil || *subscription.Status != "active" || billingDate(subscription.NextDueDate) != billingDate(submission.BillingPeriod)) {
+		if status == constants.PaymentSubmissionApproved && (subscription.Status == nil || *subscription.Status != "active" || billingDate(subscription.NextDueDate) != billingDate(submission.BillingPeriod)) {
 			appErr = utils.NewAppError(http.StatusConflict, "Periode langganan telah berubah; pengajuan ini tidak dapat diproses")
 			return errors.New(appErr.Message)
 		}
@@ -334,8 +334,8 @@ func ReviewPaymentSubmission(id string, reviewerID uint, reviewerRole, status, r
 		reviewerID64 := databaseIDFromUint(reviewerID)
 		submission.ReviewedByID = &reviewerID64
 		submission.ReviewedAt = &reviewedAt
-		if status == database.PaymentSubmissionRejected {
-			submission.Status = database.PaymentSubmissionRejected
+		if status == constants.PaymentSubmissionRejected {
+			submission.Status = constants.PaymentSubmissionRejected
 			submission.RejectionReason = &rejectionReason
 			if err := tx.PaymentSubmission.WithContext(ctx).Save(submission); err != nil {
 				appErr = utils.NewAppError(http.StatusInternalServerError, "Gagal menyimpan hasil penolakan pembayaran")
@@ -374,7 +374,7 @@ func ReviewPaymentSubmission(id string, reviewerID uint, reviewerRole, status, r
 			appErr = utils.NewAppError(http.StatusInternalServerError, "Gagal memperbarui jatuh tempo langganan")
 			return err
 		}
-		submission.Status = database.PaymentSubmissionApproved
+		submission.Status = constants.PaymentSubmissionApproved
 		paymentID := payment.ID
 		submission.PaymentID = &paymentID
 		submission.RejectionReason = nil

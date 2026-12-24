@@ -5,7 +5,7 @@ import (
 	"log"
 
 	"app-netverse/config"
-	"app-netverse/database"
+	"app-netverse/constants"
 	"app-netverse/database/gen/query"
 )
 
@@ -14,7 +14,7 @@ func BackfillRegisteredBy() {
 	ctx := context.Background()
 
 	admin, err := q.User.WithContext(ctx).
-		Where(q.User.Role.Eq(string(database.RoleAdmin))).
+		Where(q.User.Role.Eq(string(constants.RoleAdmin))).
 		First()
 	if err != nil {
 		log.Println("Tidak menemukan admin, melewati backfill")
@@ -23,7 +23,7 @@ func BackfillRegisteredBy() {
 
 	result, err := q.User.WithContext(ctx).
 		Where(
-			q.User.Role.Eq(string(database.RoleCustomer)),
+			q.User.Role.Eq(string(constants.RoleCustomer)),
 			q.User.RegisteredByID.IsNull(),
 		).
 		UpdateSimple(q.User.RegisteredByID.Value(admin.ID))

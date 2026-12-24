@@ -1,6 +1,6 @@
-package database
+package constants
 
-// Role is an application-level user role, independent of generated DB models.
+// Role is an application-level user role.
 type Role string
 
 const (

@@ -6,7 +6,7 @@ import (
 	"regexp"
 
 	"app-netverse/config"
-	"app-netverse/database"
+	"app-netverse/constants"
 	"app-netverse/database/gen/models"
 	"app-netverse/database/gen/query"
 	"app-netverse/dto/modules"
@@ -41,7 +41,7 @@ func CreateAllowance(title, description string, amount float64, month, targetTyp
 		if err != nil {
 			return nil, utils.NewAppError(http.StatusNotFound, "Karyawan yang dipilih tidak ditemukan")
 		}
-		if employee.Role != string(database.RoleEmployee) {
+		if employee.Role != string(constants.RoleEmployee) {
 			return nil, utils.NewAppError(http.StatusBadRequest, "Tunjangan hanya dapat diberikan kepada pengguna dengan role karyawan")
 		}
 		targetUserID = databaseIDPointerFromUint(userID)
@@ -131,7 +131,7 @@ func UpdateAllowance(id string, title, description string, amount float64, month
 		if err != nil {
 			return nil, utils.NewAppError(http.StatusNotFound, "Karyawan yang dipilih tidak ditemukan")
 		}
-		if employee.Role != string(database.RoleEmployee) {
+		if employee.Role != string(constants.RoleEmployee) {
 			return nil, utils.NewAppError(http.StatusBadRequest, "Tunjangan hanya dapat diberikan kepada pengguna dengan role karyawan")
 		}
 		targetUserID = databaseIDPointerFromUint(userID)

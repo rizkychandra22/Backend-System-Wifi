@@ -1,7 +1,7 @@
 package handlers
 
 import (
-	"app-netverse/database"
+	"app-netverse/constants"
 	"app-netverse/services"
 	"fmt"
 	"net/http"
@@ -113,7 +113,7 @@ func GetSubscriptionByCustomerID(c *gin.Context) {
 	}
 	userRole := userRoleClaim.(string)
 
-	if userRole == string(database.RoleCustomer) {
+	if userRole == string(constants.RoleCustomer) {
 		userIDClaim, _ := c.Get("userID")
 		userID := uint(userIDClaim.(float64))
 
@@ -145,7 +145,7 @@ func GetAllSubscriptions(c *gin.Context) {
 		return
 	}
 	userRole := userRoleClaim.(string)
-	if userRole == string(database.RoleCustomer) {
+	if userRole == string(constants.RoleCustomer) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "Forbidden"})
 		return
 	}
@@ -168,7 +168,7 @@ func DeleteSubscription(c *gin.Context) {
 		return
 	}
 	userRole := userRoleClaim.(string)
-	if userRole != string(database.RoleAdmin) {
+	if userRole != string(constants.RoleAdmin) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "Hanya admin yang diperbolehkan menghapus data langganan"})
 		return
 	}

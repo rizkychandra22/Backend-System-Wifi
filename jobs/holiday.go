@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"app-netverse/config"
-	"app-netverse/database"
+	"app-netverse/constants"
 	"app-netverse/database/gen/models"
 	"app-netverse/database/gen/query"
 )
@@ -28,7 +28,7 @@ func CheckAutoHoliday() {
 
 	if count == 0 {
 		users, err := q.User.WithContext(ctx).
-			Where(q.User.Role.Eq(string(database.RoleEmployee))).
+			Where(q.User.Role.Eq(string(constants.RoleEmployee))).
 			Find()
 		if err != nil {
 			log.Printf("Gagal mengambil daftar karyawan untuk auto libur: %v", err)

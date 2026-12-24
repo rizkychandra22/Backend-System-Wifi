@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"app-netverse/config"
-	"app-netverse/database"
+	"app-netverse/constants"
 	"app-netverse/database/gen/models"
 	"app-netverse/database/gen/query"
 	"app-netverse/utils"
@@ -46,9 +46,9 @@ func Login(phone string, password *string, deviceID string) (map[string]interfac
 	}
 
 	switch user.Role {
-	case string(database.RoleAdmin):
+	case string(constants.RoleAdmin):
 		_, deviceOwnerErr := q.User.WithContext(ctx).
-			Where(q.User.DeviceID.Eq(deviceID), q.User.Role.In(string(database.RoleEmployee), string(database.RoleCustomer))).
+			Where(q.User.DeviceID.Eq(deviceID), q.User.Role.In(string(constants.RoleEmployee), string(constants.RoleCustomer))).
 			First()
 		if deviceOwnerErr == nil {
 			now := time.Now().Add(24 * time.Hour)
@@ -102,7 +102,7 @@ func Login(phone string, password *string, deviceID string) (map[string]interfac
 			return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal memperbarui status login admin")
 		}
 
-	case string(database.RoleEmployee):
+	case string(constants.RoleEmployee):
 		if user.DeviceID == nil || strings.TrimSpace(*user.DeviceID) == "" {
 			result, err := q.User.WithContext(ctx).
 				Where(q.User.ID.Eq(user.ID), field.Or(q.User.DeviceID.IsNull(), q.User.DeviceID.Eq(""))).
@@ -124,7 +124,7 @@ func Login(phone string, password *string, deviceID string) (map[string]interfac
 			return nil, utils.NewAppError(http.StatusForbidden, "Akun karyawan ini sudah terdaftar di device lain. Silakan hubungi Admin.")
 		}
 
-	case string(database.RoleCustomer):
+	case string(constants.RoleCustomer):
 		if user.DeviceID == nil || strings.TrimSpace(*user.DeviceID) != deviceID {
 			user.DeviceID = &deviceID
 			if err := q.User.WithContext(ctx).Save(user); err != nil {

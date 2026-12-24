@@ -2,7 +2,7 @@ package handlers
 
 import (
 	"app-netverse/config"
-	"app-netverse/database"
+	"app-netverse/constants"
 	"app-netverse/services"
 	"net/http"
 	"time"
@@ -32,7 +32,7 @@ func CreateOvertime(c *gin.Context) {
 
 	// Jika employee, paksa userID = diri sendiri. Jika admin, gunakan dari input (jika ada)
 	targetUserID := userID
-	if userRole == string(database.RoleAdmin) && input.UserID != 0 {
+	if userRole == string(constants.RoleAdmin) && input.UserID != 0 {
 		targetUserID = input.UserID
 	}
 
@@ -71,7 +71,7 @@ func GetOvertimes(c *gin.Context) {
 	userIDVal, _ := c.Get("userID")
 	userID := uint(userIDVal.(float64))
 
-	if userRole == string(database.RoleAdmin) {
+	if userRole == string(constants.RoleAdmin) {
 		overtimes, appErr := services.GetAllOvertimes()
 		if appErr != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mengambil data lembur"})
@@ -102,7 +102,7 @@ func GetOvertime(c *gin.Context) {
 	userIDVal, _ := c.Get("userID")
 	userID := uint(userIDVal.(float64))
 
-	if userRole != string(database.RoleAdmin) && overtime.UserID != int64(userID) {
+	if userRole != string(constants.RoleAdmin) && overtime.UserID != int64(userID) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "Anda tidak berhak melihat data ini"})
 		return
 	}
@@ -114,7 +114,7 @@ func GetOvertime(c *gin.Context) {
 
 func UpdateOvertime(c *gin.Context) {
 	userRole, _ := c.Get("userRole")
-	if userRole != string(database.RoleAdmin) {
+	if userRole != string(constants.RoleAdmin) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "Hanya admin yang dapat mengedit data lembur secara bebas"})
 		return
 	}
@@ -161,7 +161,7 @@ func DeleteOvertime(c *gin.Context) {
 
 	// Cek kepemilikan jika karyawan
 	userRole, _ := c.Get("userRole")
-	if userRole != string(database.RoleAdmin) {
+	if userRole != string(constants.RoleAdmin) {
 		userIDVal, _ := c.Get("userID")
 		userID := uint(userIDVal.(float64))
 

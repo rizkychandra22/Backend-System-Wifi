@@ -1,7 +1,7 @@
 package handlers
 
 import (
-	"app-netverse/database"
+	"app-netverse/constants"
 	"app-netverse/services"
 	"net/http"
 
@@ -11,10 +11,10 @@ import (
 // Create User (Admin only)
 func CreateUser(c *gin.Context) {
 	var input struct {
-		Name    string        `json:"name" binding:"required"`
-		Phone   string        `json:"phone" binding:"required"`
-		Role    database.Role `json:"role" binding:"required"`
-		Address *string       `json:"address"`
+		Name    string         `json:"name" binding:"required"`
+		Phone   string         `json:"phone" binding:"required"`
+		Role    constants.Role `json:"role" binding:"required"`
+		Address *string        `json:"address"`
 	}
 
 	if err := c.ShouldBindJSON(&input); err != nil {
@@ -28,8 +28,8 @@ func CreateUser(c *gin.Context) {
 	userRoleClaim, _ := c.Get("userRole")
 	userRole := userRoleClaim.(string)
 
-	if userRole == string(database.RoleEmployee) {
-		input.Role = database.RoleCustomer // Employee hanya bisa membuat customer
+	if userRole == string(constants.RoleEmployee) {
+		input.Role = constants.RoleCustomer // Employee hanya bisa membuat customer
 	}
 
 	user, appErr := services.CreateUser(input.Name, input.Phone, input.Role, input.Address, &userID)
@@ -47,7 +47,7 @@ func GetUsers(c *gin.Context) {
 	userRole := userRoleClaim.(string)
 
 	var employeeID *uint
-	if userRole == string(database.RoleEmployee) {
+	if userRole == string(constants.RoleEmployee) {
 		userIDClaim, _ := c.Get("userID")
 		id := uint(userIDClaim.(float64))
 		employeeID = &id
@@ -80,7 +80,7 @@ func GetUserByID(c *gin.Context) {
 	userRole := userRoleClaim.(string)
 
 	var employeeID *uint
-	if userRole == string(database.RoleEmployee) {
+	if userRole == string(constants.RoleEmployee) {
 		userIDClaim, _ := c.Get("userID")
 		id := uint(userIDClaim.(float64))
 		employeeID = &id
@@ -98,10 +98,10 @@ func GetUserByID(c *gin.Context) {
 // Update User
 func UpdateUser(c *gin.Context) {
 	var input struct {
-		Name    *string        `json:"name"`
-		Phone   *string        `json:"phone"`
-		Role    *database.Role `json:"role"`
-		Address *string        `json:"address"`
+		Name    *string         `json:"name"`
+		Phone   *string         `json:"phone"`
+		Role    *constants.Role `json:"role"`
+		Address *string         `json:"address"`
 	}
 
 	if err := c.ShouldBindJSON(&input); err != nil {
@@ -113,13 +113,13 @@ func UpdateUser(c *gin.Context) {
 	userRole := userRoleClaim.(string)
 
 	var employeeID *uint
-	if userRole == string(database.RoleEmployee) {
+	if userRole == string(constants.RoleEmployee) {
 		userIDClaim, _ := c.Get("userID")
 		id := uint(userIDClaim.(float64))
 		employeeID = &id
 
 		// Karyawan tidak bisa mengubah role
-		custRole := database.RoleCustomer
+		custRole := constants.RoleCustomer
 		input.Role = &custRole
 	}
 

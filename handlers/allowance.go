@@ -1,7 +1,7 @@
 package handlers
 
 import (
-	"app-netverse/database"
+	"app-netverse/constants"
 	"app-netverse/services"
 	"net/http"
 
@@ -19,7 +19,7 @@ type AllowanceInput struct {
 
 func CreateAllowance(c *gin.Context) {
 	userRole, _ := c.Get("userRole")
-	if userRole != string(database.RoleAdmin) {
+	if userRole != string(constants.RoleAdmin) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "Hanya admin yang dapat menambahkan tunjangan/bonus"})
 		return
 	}
@@ -60,7 +60,7 @@ func GetAllowances(c *gin.Context) {
 	userID := uint(userIDVal.(float64))
 	monthFilter := c.Query("month")
 
-	if userRole == string(database.RoleAdmin) {
+	if userRole == string(constants.RoleAdmin) {
 		allowances, appErr := services.GetAllAllowances(monthFilter)
 		if appErr != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mengambil data tunjangan/bonus"})
@@ -70,7 +70,7 @@ func GetAllowances(c *gin.Context) {
 		return
 	}
 
-	if userRole == string(database.RoleEmployee) {
+	if userRole == string(constants.RoleEmployee) {
 		allowances, appErr := services.GetEmployeeAllowances(userID, monthFilter)
 		if appErr != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mengambil data tunjangan/bonus"})
@@ -96,7 +96,7 @@ func GetAllowance(c *gin.Context) {
 	userID := uint(userIDVal.(float64))
 
 	// Jika employee, hanya boleh lihat jika global atau milik sendiri
-	if userRole == string(database.RoleEmployee) {
+	if userRole == string(constants.RoleEmployee) {
 		if allowance.TargetType == "personal" && (allowance.UserID == nil || *allowance.UserID != int64(userID)) {
 			c.JSON(http.StatusForbidden, gin.H{"error": "Akses ditolak"})
 			return
@@ -110,7 +110,7 @@ func GetAllowance(c *gin.Context) {
 
 func UpdateAllowance(c *gin.Context) {
 	userRole, _ := c.Get("userRole")
-	if userRole != string(database.RoleAdmin) {
+	if userRole != string(constants.RoleAdmin) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "Hanya admin yang dapat mengubah tunjangan/bonus"})
 		return
 	}
@@ -145,7 +145,7 @@ func UpdateAllowance(c *gin.Context) {
 
 func DeleteAllowance(c *gin.Context) {
 	userRole, _ := c.Get("userRole")
-	if userRole != string(database.RoleAdmin) {
+	if userRole != string(constants.RoleAdmin) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "Hanya admin yang dapat menghapus tunjangan/bonus"})
 		return
 	}
