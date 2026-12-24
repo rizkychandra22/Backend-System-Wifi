@@ -1,7 +1,7 @@
 package main
 
 import (
-	"app-netverse/config"
+	"app-netverse/bootstrap"
 	"app-netverse/database"
 	"app-netverse/jobs"
 	"app-netverse/middlewares"
@@ -14,25 +14,17 @@ import (
 )
 
 func main() {
-	appConfig, err := config.LoadAppConfig()
-	if err != nil {
-		log.Fatalf("Konfigurasi aplikasi tidak valid: %v", err)
-	}
-	db, err := config.ConnectDatabase(appConfig.Database)
+	app, err := bootstrap.Initialize()
 	if err != nil {
 		log.Fatal(err)
 	}
-	if _, err := config.JWTSecret(); err != nil {
-		log.Fatalf("Konfigurasi JWT tidak valid: %v", err)
-	}
 
-	database.AutoMigrate(db)
+	database.AutoMigrate(app.DB)
 
 	jobs.AttendanceScheduler.Start()
 	jobs.Backfill.Run()
 
 	r := gin.Default()
-
 	r.Use(
 		middlewares.CORS(),
 		middlewares.RequestID(),
@@ -42,7 +34,6 @@ func main() {
 
 	// Setup Routes
 	routers.SetupRouters(r)
-
 	r.GET("/api/health", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{
 			"status":  "ok",
@@ -50,11 +41,7 @@ func main() {
 		})
 	})
 
-	port := appConfig.Port
-	if port == "" {
-		log.Fatal("PORT not configured in environment")
-	}
-
+	port := app.Config.Port
 	log.Println("Server is running on port " + port + "...")
 	if err := r.Run(":" + port); err != nil {
 		log.Fatalf("Failed to start server: %v", err)
