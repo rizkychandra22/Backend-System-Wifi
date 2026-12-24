@@ -1,4 +1,4 @@
-package routes
+package customerRoutersModules
 
 import (
 	"app-netverse/handlers"
@@ -10,6 +10,6 @@ func SetupCustomerRoutes(r *gin.Engine) {
 	customerRoutes := r.Group("/api/customers")
 	customerRoutes.Use(middlewares.RequireAuth)
 	{
-		customerRoutes.GET("/:id/subscription", handlers.GetCustomerSubscription)
+		customerRoutes.GET("/:id/subscription", handlers.CustomerHandler.GetCustomerSubscription)
 	}
 }

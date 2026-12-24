@@ -1,12 +1,12 @@
 package main
 
 import (
-	"log"
-	"net/http"
 	"app-netverse/config"
 	"app-netverse/database/gen/models"
 	"app-netverse/jobs"
-	"app-netverse/routes"
+	"app-netverse/routers"
+	"log"
+	"net/http"
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
@@ -41,8 +41,8 @@ func main() {
 	}
 	log.Println("Migrasi database berhasil")
 
-	jobs.StartAttendanceScheduler()
-	jobs.BackfillRegisteredBy()
+	jobs.AttendanceScheduler.Start()
+	jobs.Backfill.Run()
 
 	r := gin.Default()
 
@@ -53,15 +53,7 @@ func main() {
 	r.Use(cors.New(corsConfig))
 
 	// Setup Routes
-	routes.SetupAuthRoutes(r)
-	routes.SetupUserRoutes(r)
-	routes.SetupAttendanceRoutes(r)
-	routes.SetupCustomerRoutes(r)
-	routes.SetupWifiPackageRoutes(r)
-	routes.SetupPaymentRoutes(r)
-	routes.SetupOvertimeRoutes(r)
-	routes.SetupSubscriptionRoutes(r)
-	routes.SetupAllowanceRoutes(r)
+	routers.SetupRouters(r)
 
 	r.GET("/api/health", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{
