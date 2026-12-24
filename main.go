@@ -3,7 +3,6 @@ package main
 import (
 	"log"
 	"net/http"
-	"os"
 	"system-wifi/config"
 	"system-wifi/database/models"
 	"system-wifi/jobs"
@@ -14,7 +13,14 @@ import (
 )
 
 func main() {
-	db := config.ConnectDatabase()
+	appConfig, err := config.LoadAppConfig()
+	if err != nil {
+		log.Fatalf("Konfigurasi aplikasi tidak valid: %v", err)
+	}
+	db, err := config.ConnectDatabase(appConfig.Database)
+	if err != nil {
+		log.Fatal(err)
+	}
 	if _, err := config.JWTSecret(); err != nil {
 		log.Fatalf("Konfigurasi JWT tidak valid: %v", err)
 	}
@@ -64,7 +70,7 @@ func main() {
 		})
 	})
 
-	port := os.Getenv("PORT")
+	port := appConfig.Port
 	if port == "" {
 		log.Fatal("PORT not configured in environment")
 	}

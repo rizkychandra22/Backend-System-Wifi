@@ -42,11 +42,13 @@ tidak mengubah schema database. Model hasil generate belum dipakai oleh runtime;
 bandingkan tipe khusus, JSON tag, relasi, dan perilaku migrasi sebelum mengganti
 model yang sekarang digunakan aplikasi.
 
-Secara default, DSN harus menunjuk ke PostgreSQL lokal (`localhost`, `127.0.0.1`,
-atau `::1`). Isi DSN pada terminal PowerShell, lalu jalankan dari root project:
+Generator membaca konfigurasi yang sama dengan aplikasi dari `.env` atau
+environment: `DATABASE_URL`, atau `DB_HOST`, `DB_PORT`, `DB_USERNAME`,
+`DB_PASSWORD`, `DB_DATABASE`, dan `DB_SSLMODE`. Secara default, database harus
+berada di host lokal (`localhost`, `127.0.0.1`, atau `::1`). Jalankan dari root
+project:
 
 ```powershell
-$env:GORM_GEN_DSN = "host=127.0.0.1 user=USER_LOKAL password=PASSWORD_LOKAL dbname=DATABASE_LOKAL port=5432 sslmode=disable"
 go run gen.go
 ```
 

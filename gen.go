@@ -3,18 +3,12 @@
 package main
 
 import (
-	"errors"
 	"fmt"
-	"net"
-	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
-	"strings"
+	"system-wifi/config"
 
-	"gorm.io/driver/postgres"
 	"gorm.io/gen"
-	"gorm.io/gorm"
 )
 
 var supportedTables = []string{
@@ -37,12 +31,12 @@ func main() {
 }
 
 func run(args []string) error {
-	dsn := strings.TrimSpace(os.Getenv("GORM_GEN_DSN"))
-	if dsn == "" {
-		return errors.New("GORM_GEN_DSN wajib diisi dengan DSN PostgreSQL lokal")
+	appConfig, err := config.LoadAppConfig()
+	if err != nil {
+		return err
 	}
-	if !isLocalDSN(dsn) && os.Getenv("GORM_GEN_ALLOW_REMOTE") != "true" {
-		return errors.New("DSN bukan localhost; set GORM_GEN_ALLOW_REMOTE=true hanya jika memang ingin membaca schema database remote")
+	if !appConfig.Database.IsLocal() && os.Getenv("GORM_GEN_ALLOW_REMOTE") != "true" {
+		return fmt.Errorf("database %q bukan localhost; set GORM_GEN_ALLOW_REMOTE=true hanya jika memang ingin membaca schema database remote", appConfig.Database.Host)
 	}
 
 	tables, err := selectTables(args)
@@ -50,9 +44,9 @@ func run(args []string) error {
 		return err
 	}
 
-	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+	db, err := config.ConnectDatabase(appConfig.Database)
 	if err != nil {
-		return fmt.Errorf("gagal membuka koneksi PostgreSQL: %w", err)
+		return err
 	}
 	sqlDB, err := db.DB()
 	if err != nil {
@@ -95,25 +89,4 @@ func selectTables(args []string) ([]string, error) {
 		selected = append(selected, table)
 	}
 	return selected, nil
-}
-
-var hostPattern = regexp.MustCompile(`(?:^|\s)host=([^\s]+)`)
-
-func isLocalDSN(dsn string) bool {
-	var host string
-	if strings.Contains(dsn, "://") {
-		parsed, err := url.Parse(dsn)
-		if err != nil {
-			return false
-		}
-		host = parsed.Hostname()
-	} else if match := hostPattern.FindStringSubmatch(dsn); len(match) == 2 {
-		host = strings.Trim(match[1], `"'`)
-	}
-
-	if strings.EqualFold(host, "localhost") {
-		return true
-	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
 }
