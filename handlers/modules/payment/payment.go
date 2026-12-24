@@ -1,4 +1,4 @@
-package paymentWifiHandlersModules
+package paymentHandlersModules
 
 import (
 	"app-netverse/constants"
@@ -12,11 +12,11 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-var PaymentWifiHandler = &paymentWifiHandlers{}
+var PaymentHandler = &paymentHandlers{}
 
-type paymentWifiHandlers struct{}
+type paymentHandlers struct{}
 
-func (h *paymentWifiHandlers) CreatePayment(c *gin.Context) {
+func (h *paymentHandlers) CreatePayment(c *gin.Context) {
 	var input dto.PaymentCreateRequest
 
 	if err := c.ShouldBindJSON(&input); err != nil {
@@ -36,7 +36,7 @@ func (h *paymentWifiHandlers) CreatePayment(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"message": "Pembayaran berhasil dicatat", "data": payment})
 }
 
-func (h *paymentWifiHandlers) GetCurrentBill(c *gin.Context) {
+func (h *paymentHandlers) GetCurrentBill(c *gin.Context) {
 	userIDClaim, exists := c.Get("userID")
 	if !exists {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
@@ -51,7 +51,7 @@ func (h *paymentWifiHandlers) GetCurrentBill(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": bill})
 }
 
-func (h *paymentWifiHandlers) CreatePaymentSubmission(c *gin.Context) {
+func (h *paymentHandlers) CreatePaymentSubmission(c *gin.Context) {
 	userIDClaim, exists := c.Get("userID")
 	if !exists {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
@@ -90,7 +90,7 @@ func (h *paymentWifiHandlers) CreatePaymentSubmission(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"message": "Bukti pembayaran berhasil dikirim untuk diperiksa", "data": submission})
 }
 
-func (h *paymentWifiHandlers) GetPaymentSubmissions(c *gin.Context) {
+func (h *paymentHandlers) GetPaymentSubmissions(c *gin.Context) {
 	userIDClaim, userExists := c.Get("userID")
 	userRoleClaim, roleExists := c.Get("userRole")
 	if !userExists || !roleExists {
@@ -105,7 +105,7 @@ func (h *paymentWifiHandlers) GetPaymentSubmissions(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": submissions})
 }
 
-func (h *paymentWifiHandlers) GetPaymentSubmissionProof(c *gin.Context) {
+func (h *paymentHandlers) GetPaymentSubmissionProof(c *gin.Context) {
 	userIDClaim, userExists := c.Get("userID")
 	userRoleClaim, roleExists := c.Get("userRole")
 	if !userExists || !roleExists {
@@ -133,7 +133,7 @@ func (h *paymentWifiHandlers) GetPaymentSubmissionProof(c *gin.Context) {
 	c.File(absolutePath)
 }
 
-func (h *paymentWifiHandlers) ReviewPaymentSubmission(c *gin.Context) {
+func (h *paymentHandlers) ReviewPaymentSubmission(c *gin.Context) {
 	var input dto.PaymentReviewRequest
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Status review wajib diisi"})
@@ -159,7 +159,7 @@ func (h *paymentWifiHandlers) ReviewPaymentSubmission(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Pengajuan pembayaran berhasil diproses", "data": submission})
 }
 
-func (h *paymentWifiHandlers) GetCustomerPayments(c *gin.Context) {
+func (h *paymentHandlers) GetCustomerPayments(c *gin.Context) {
 	userRoleClaim, exists := c.Get("userRole")
 	if !exists {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
@@ -186,7 +186,7 @@ func (h *paymentWifiHandlers) GetCustomerPayments(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": payments})
 }
 
-func (h *paymentWifiHandlers) GetAllPayments(c *gin.Context) {
+func (h *paymentHandlers) GetAllPayments(c *gin.Context) {
 	payments, appErr := services.GetAllPayments()
 	if appErr != nil {
 		c.JSON(appErr.StatusCode, gin.H{"error": appErr.Message})
@@ -196,7 +196,7 @@ func (h *paymentWifiHandlers) GetAllPayments(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": payments})
 }
 
-func (h *paymentWifiHandlers) UpdatePayment(c *gin.Context) {
+func (h *paymentHandlers) UpdatePayment(c *gin.Context) {
 	var input dto.PaymentUpdateRequest
 
 	if err := c.ShouldBindJSON(&input); err != nil {
@@ -214,7 +214,7 @@ func (h *paymentWifiHandlers) UpdatePayment(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Pembayaran berhasil diperbarui", "data": payment})
 }
 
-func (h *paymentWifiHandlers) DeletePayment(c *gin.Context) {
+func (h *paymentHandlers) DeletePayment(c *gin.Context) {
 	paymentID := c.Param("id")
 	appErr := services.DeletePayment(paymentID)
 	if appErr != nil {

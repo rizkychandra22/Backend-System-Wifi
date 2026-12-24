@@ -8,9 +8,9 @@ import (
 	overtimeHandlersModules "app-netverse/handlers/modules/overtime"
 	profileHandlersModules "app-netverse/handlers/modules/profile"
 	userHandlersModules "app-netverse/handlers/modules/user"
-	packageWifiHandlersModules "app-netverse/handlers/modules/wifi/package"
-	paymentWifiHandlersModules "app-netverse/handlers/modules/wifi/payment"
-	subscriptionWifiHandlersModules "app-netverse/handlers/modules/wifi/subscription"
+	packageHandlersModules "app-netverse/handlers/modules/package"
+	paymentHandlersModules "app-netverse/handlers/modules/payment"
+	subscriptionHandlersModules "app-netverse/handlers/modules/subscription"
 )
 
 var AuthHandler = authHandlersModules.AuthHandlers
@@ -20,6 +20,6 @@ var CustomerHandler = customerHandlersModules.CustomerHandlers
 var OvertimeHandler = overtimeHandlersModules.OvertimeHandlers
 var ProfileHandler = profileHandlersModules.ProfileHandlers
 var UserHandler = userHandlersModules.UserHandler
-var PackageWifiHandler = packageWifiHandlersModules.PackageWifiHandler
-var PaymentWifiHandler = paymentWifiHandlersModules.PaymentWifiHandler
-var SubscriptionWifiHandler = subscriptionWifiHandlersModules.SubscriptionWifiHandler
+var PackageHandler = packageHandlersModules.PackageHandler
+var PaymentHandler = paymentHandlersModules.PaymentHandler
+var SubscriptionHandler = subscriptionHandlersModules.SubscriptionHandler
