@@ -2,7 +2,7 @@ package main
 
 import (
 	"app-netverse/config"
-	"app-netverse/database/gen/models"
+	"app-netverse/database"
 	"app-netverse/jobs"
 	"app-netverse/middlewares"
 	"app-netverse/routers"
@@ -26,21 +26,7 @@ func main() {
 		log.Fatalf("Konfigurasi JWT tidak valid: %v", err)
 	}
 
-	// Auto Migrate Schema
-	if err := db.AutoMigrate(
-		&models.User{},
-		&models.DeviceLockout{},
-		&models.Attendance{},
-		&models.WifiPackage{},
-		&models.Payment{},
-		&models.PaymentSubmission{},
-		&models.Overtime{},
-		&models.Subscription{},
-		&models.Allowance{},
-	); err != nil {
-		log.Fatalf("Gagal melakukan migrasi database: %v", err)
-	}
-	log.Println("Migrasi database berhasil")
+	database.AutoMigrate(db)
 
 	jobs.AttendanceScheduler.Start()
 	jobs.Backfill.Run()
