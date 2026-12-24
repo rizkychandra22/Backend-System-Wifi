@@ -1,7 +1,8 @@
-package services
+package packageServicesModules
 
 import (
 	"app-netverse/config"
+	"app-netverse/database"
 	"app-netverse/database/gen/models"
 	"app-netverse/database/gen/query"
 	"app-netverse/utils"
@@ -31,7 +32,7 @@ func GetWifiPackages() ([]models.WifiPackage, *utils.AppError) {
 }
 
 func UpdateWifiPackage(id string, name *string, price *float64) (*models.WifiPackage, *utils.AppError) {
-	packageID, err := parseDatabaseID(id)
+	packageID, err := database.ParseID(id)
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusNotFound, "Layanan WiFi tidak ditemukan")
 	}
@@ -54,7 +55,7 @@ func UpdateWifiPackage(id string, name *string, price *float64) (*models.WifiPac
 }
 
 func DeleteWifiPackage(id string) *utils.AppError {
-	packageID, err := parseDatabaseID(id)
+	packageID, err := database.ParseID(id)
 	if err != nil {
 		return utils.NewAppError(http.StatusNotFound, "Layanan WiFi tidak ditemukan")
 	}

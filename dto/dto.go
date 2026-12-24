@@ -22,6 +22,7 @@ type ManualAttendanceRequest = attendanceDtoModules.ManualAttendanceRequest
 type AttendanceUpdateRequest = attendanceDtoModules.AttendanceUpdateRequest
 type PaymentSubmission = paymentDtoModules.PaymentSubmission
 type Payment = paymentDtoModules.Payment
+type CurrentBill = paymentDtoModules.CurrentBill
 type PaymentCreateRequest = paymentDtoModules.PaymentCreateRequest
 type PaymentReviewRequest = paymentDtoModules.PaymentReviewRequest
 type PaymentUpdateRequest = paymentDtoModules.PaymentUpdateRequest

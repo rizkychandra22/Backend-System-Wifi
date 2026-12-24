@@ -1,4 +1,4 @@
-package AllowanceRoutersModules
+package allowanceRoutersModules
 
 import (
 	"app-netverse/handlers"

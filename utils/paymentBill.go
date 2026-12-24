@@ -1,4 +1,4 @@
-package services
+package utils
 
 import (
 	"crypto/rand"
@@ -16,16 +16,16 @@ var billingLocation = func() *time.Location {
 	return location
 }()
 
-func billingNow() time.Time {
+func BillingNow() time.Time {
 	return time.Now().In(billingLocation)
 }
 
-func billingDate(value time.Time) time.Time {
+func BillingDate(value time.Time) time.Time {
 	value = value.In(billingLocation)
 	return time.Date(value.Year(), value.Month(), value.Day(), 0, 0, 0, 0, billingLocation)
 }
 
-func nextBillingDate(from time.Time, billingDay int) time.Time {
+func NextBillingDate(from time.Time, billingDay int) time.Time {
 	local := from.In(billingLocation)
 	monthStart := time.Date(local.Year(), local.Month()+1, 1, 0, 0, 0, 0, billingLocation)
 	lastDay := time.Date(monthStart.Year(), monthStart.Month()+1, 0, 0, 0, 0, 0, billingLocation).Day()
@@ -38,14 +38,14 @@ func nextBillingDate(from time.Time, billingDay int) time.Time {
 	return time.Date(monthStart.Year(), monthStart.Month(), billingDay, 0, 0, 0, 0, billingLocation)
 }
 
-func calculateBillAmounts(price float64) (packagePrice, ppn, totalAmount float64) {
+func CalculateBillAmounts(price float64) (packagePrice, ppn, totalAmount float64) {
 	totalAmount = price
 	ppn = totalAmount * 0.11
 	packagePrice = totalAmount - ppn
 	return packagePrice, ppn, totalAmount
 }
 
-func normalizeStaffPaymentMethod(method string) (string, bool) {
+func NormalizeStaffPaymentMethod(method string) (string, bool) {
 	switch strings.ToLower(strings.TrimSpace(method)) {
 	case "cash":
 		return "Cash", true
@@ -60,7 +60,7 @@ func normalizeStaffPaymentMethod(method string) (string, bool) {
 	}
 }
 
-func newInvoiceNumber() (string, error) {
+func NewInvoiceNumber() (string, error) {
 	first, err := rand.Int(rand.Reader, big.NewInt(10000))
 	if err != nil {
 		return "", err

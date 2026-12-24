@@ -1,6 +1,7 @@
-package services
+package attendanceServicesModules
 
 import (
+	"app-netverse/database"
 	"context"
 	"errors"
 	"math"
@@ -302,17 +303,7 @@ func GetAllAttendance() ([]dto.Attendance, *utils.AppError) {
 	return result, nil
 }
 
-type CreateManualAttendanceInput struct {
-	UserID   uint    `json:"user_id" binding:"required"`
-	Date     string  `json:"date" binding:"required"`
-	ClockIn  *string `json:"clock_in"`
-	ClockOut *string `json:"clock_out"`
-	Grade    *string `json:"grade"`
-	Status   *string `json:"status"`
-	Notes    *string `json:"notes"`
-}
-
-func CreateManualAttendance(input CreateManualAttendanceInput) (*dto.Attendance, *utils.AppError) {
+func CreateManualAttendance(input dto.ManualAttendanceRequest) (*dto.Attendance, *utils.AppError) {
 	dateValue := strings.TrimSpace(input.Date)
 	attendanceDate, err := time.ParseInLocation("2006-01-02", dateValue, locWIB)
 	if err != nil || attendanceDate.Format("2006-01-02") != dateValue {
@@ -326,7 +317,7 @@ func CreateManualAttendance(input CreateManualAttendanceInput) (*dto.Attendance,
 
 	q := query.Use(config.DB)
 	employee, err := q.User.WithContext(context.Background()).
-		Where(q.User.ID.Eq(databaseIDFromUint(input.UserID)), q.User.Role.Eq(string(constants.RoleEmployee))).First()
+		Where(q.User.ID.Eq(database.IDFromUint(input.UserID)), q.User.Role.Eq(string(constants.RoleEmployee))).First()
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, utils.NewAppError(http.StatusNotFound, "Karyawan tidak ditemukan")
@@ -335,7 +326,7 @@ func CreateManualAttendance(input CreateManualAttendanceInput) (*dto.Attendance,
 	}
 
 	existingCount, err := q.Attendance.WithContext(context.Background()).
-		Where(q.Attendance.UserID.Eq(databaseIDFromUint(input.UserID)), q.Attendance.Date.Eq(dateValue)).Count()
+		Where(q.Attendance.UserID.Eq(database.IDFromUint(input.UserID)), q.Attendance.Date.Eq(dateValue)).Count()
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal memeriksa data absensi")
 	}
@@ -390,7 +381,7 @@ func CreateManualAttendance(input CreateManualAttendanceInput) (*dto.Attendance,
 		grade = strings.TrimSpace(*input.Grade)
 	}
 
-	userID := databaseIDFromUint(input.UserID)
+	userID := database.IDFromUint(input.UserID)
 	var gradeValue *string
 	if grade != "" {
 		gradeValue = &grade
@@ -455,16 +446,8 @@ func attendanceGrade(clockIn time.Time) string {
 	return "Terlambat"
 }
 
-type UpdateAttendanceInput struct {
-	ClockIn  *string `json:"clock_in"`
-	ClockOut *string `json:"clock_out"`
-	Grade    *string `json:"grade"`
-	Status   *string `json:"status"`
-	Notes    *string `json:"notes"`
-}
-
-func UpdateAttendance(id string, input UpdateAttendanceInput) (*dto.Attendance, *utils.AppError) {
-	attendanceID, err := parseDatabaseID(id)
+func UpdateAttendance(id string, input dto.AttendanceUpdateRequest) (*dto.Attendance, *utils.AppError) {
+	attendanceID, err := database.ParseID(id)
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusNotFound, "Data absensi tidak ditemukan")
 	}

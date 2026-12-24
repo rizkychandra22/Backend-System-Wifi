@@ -1,6 +1,24 @@
 package paymentDtoModules
 
-import "app-netverse/database/gen/models"
+import (
+	"app-netverse/database/gen/models"
+	"time"
+)
+
+type CurrentBill struct {
+	CustomerID      uint               `json:"customer_id"`
+	SubscriptionID  uint               `json:"subscription_id"`
+	WifiPackage     models.WifiPackage `json:"wifi_package"`
+	BillingPeriod   time.Time          `json:"billing_period"`
+	BillingDay      int                `json:"billing_day"`
+	PackagePrice    float64            `json:"package_price"`
+	PPN             float64            `json:"ppn"`
+	TotalAmount     float64            `json:"total_amount"`
+	Status          string             `json:"status"`
+	CanSubmit       bool               `json:"can_submit"`
+	SubmissionID    *uint              `json:"submission_id,omitempty"`
+	RejectionReason *string            `json:"rejection_reason,omitempty"`
+}
 
 type Payment struct {
 	models.Payment

@@ -1,6 +1,7 @@
-package services
+package allowanceServicesModules
 
 import (
+	"app-netverse/database"
 	"context"
 	"net/http"
 	"regexp"
@@ -37,14 +38,14 @@ func CreateAllowance(title, description string, amount float64, month, targetTyp
 			return nil, utils.NewAppError(http.StatusBadRequest, "Karyawan harus dipilih jika target adalah personal")
 		}
 		employee, err := q.User.WithContext(context.Background()).
-			Where(q.User.ID.Eq(databaseIDFromUint(*userID))).First()
+			Where(q.User.ID.Eq(database.IDFromUint(*userID))).First()
 		if err != nil {
 			return nil, utils.NewAppError(http.StatusNotFound, "Karyawan yang dipilih tidak ditemukan")
 		}
 		if employee.Role != string(constants.RoleEmployee) {
 			return nil, utils.NewAppError(http.StatusBadRequest, "Tunjangan hanya dapat diberikan kepada pengguna dengan role karyawan")
 		}
-		targetUserID = databaseIDPointerFromUint(userID)
+		targetUserID = database.IDPointerFromUint(userID)
 	}
 
 	allowance := &models.Allowance{
@@ -54,7 +55,7 @@ func CreateAllowance(title, description string, amount float64, month, targetTyp
 		Month:       month,
 		TargetType:  targetType,
 		UserID:      targetUserID,
-		CreatedByID: databaseIDFromUint(createdByID),
+		CreatedByID: database.IDFromUint(createdByID),
 	}
 	if err := q.Allowance.WithContext(context.Background()).Create(allowance); err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal menyimpan data tunjangan/bonus")
@@ -79,7 +80,7 @@ func GetAllAllowances(monthFilter string) ([]dto.Allowance, *utils.AppError) {
 func GetEmployeeAllowances(employeeID uint, monthFilter string) ([]dto.Allowance, *utils.AppError) {
 	q := query.Use(config.DB)
 	allowancesQuery := q.Allowance.WithContext(context.Background()).Where(field.Or(
-		q.Allowance.UserID.Eq(databaseIDFromUint(employeeID)),
+		q.Allowance.UserID.Eq(database.IDFromUint(employeeID)),
 		q.Allowance.TargetType.Eq("global"),
 	))
 	if monthFilter != "" && monthFilter != "all" {
@@ -93,7 +94,7 @@ func GetEmployeeAllowances(employeeID uint, monthFilter string) ([]dto.Allowance
 }
 
 func GetAllowanceByID(id string) (*dto.Allowance, *utils.AppError) {
-	allowanceID, err := parseDatabaseID(id)
+	allowanceID, err := database.ParseID(id)
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusNotFound, "Data tunjangan/bonus tidak ditemukan")
 	}
@@ -107,7 +108,7 @@ func GetAllowanceByID(id string) (*dto.Allowance, *utils.AppError) {
 }
 
 func UpdateAllowance(id string, title, description string, amount float64, month, targetType string, userID *uint) (*dto.Allowance, *utils.AppError) {
-	allowanceID, err := parseDatabaseID(id)
+	allowanceID, err := database.ParseID(id)
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusNotFound, "Data tunjangan/bonus tidak ditemukan")
 	}
@@ -127,14 +128,14 @@ func UpdateAllowance(id string, title, description string, amount float64, month
 			return nil, utils.NewAppError(http.StatusBadRequest, "Karyawan harus dipilih jika target adalah personal")
 		}
 		employee, err := q.User.WithContext(context.Background()).
-			Where(q.User.ID.Eq(databaseIDFromUint(*userID))).First()
+			Where(q.User.ID.Eq(database.IDFromUint(*userID))).First()
 		if err != nil {
 			return nil, utils.NewAppError(http.StatusNotFound, "Karyawan yang dipilih tidak ditemukan")
 		}
 		if employee.Role != string(constants.RoleEmployee) {
 			return nil, utils.NewAppError(http.StatusBadRequest, "Tunjangan hanya dapat diberikan kepada pengguna dengan role karyawan")
 		}
-		targetUserID = databaseIDPointerFromUint(userID)
+		targetUserID = database.IDPointerFromUint(userID)
 	}
 
 	allowance.Title = title
@@ -151,7 +152,7 @@ func UpdateAllowance(id string, title, description string, amount float64, month
 }
 
 func DeleteAllowance(id string) *utils.AppError {
-	allowanceID, err := parseDatabaseID(id)
+	allowanceID, err := database.ParseID(id)
 	if err != nil {
 		return utils.NewAppError(http.StatusNotFound, "Data tunjangan/bonus tidak ditemukan")
 	}

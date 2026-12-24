@@ -1,6 +1,7 @@
-package services
+package userServicesModules
 
 import (
+	"app-netverse/database"
 	"context"
 	"net/http"
 
@@ -10,6 +11,8 @@ import (
 	"app-netverse/database/gen/query"
 	"app-netverse/dto"
 	"app-netverse/utils"
+
+	"golang.org/x/crypto/bcrypt"
 )
 
 func CreateUser(name, phone string, role constants.Role, address *string, registeredByID *uint) (*models.User, *utils.AppError) {
@@ -18,7 +21,7 @@ func CreateUser(name, phone string, role constants.Role, address *string, regist
 		Phone:          phone,
 		Role:           string(role),
 		Address:        address,
-		RegisteredByID: databaseIDPointerFromUint(registeredByID),
+		RegisteredByID: database.IDPointerFromUint(registeredByID),
 	}
 
 	if err := query.Use(config.DB).User.WithContext(context.Background()).Create(user); err != nil {
@@ -33,7 +36,7 @@ func GetUsers(employeeID *uint) ([]dto.User, *utils.AppError) {
 	if employeeID != nil {
 		usersQuery = usersQuery.Where(
 			q.User.Role.Eq(string(constants.RoleCustomer)),
-			q.User.RegisteredByID.Eq(databaseIDFromUint(*employeeID)),
+			q.User.RegisteredByID.Eq(database.IDFromUint(*employeeID)),
 		)
 	}
 
@@ -55,7 +58,7 @@ func GetAdminContact() (*models.User, *utils.AppError) {
 }
 
 func GetUserByID(id string, employeeID *uint) (*dto.User, *utils.AppError) {
-	userID, err := parseDatabaseID(id)
+	userID, err := database.ParseID(id)
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusNotFound, "Pengguna tidak ditemukan")
 	}
@@ -65,7 +68,7 @@ func GetUserByID(id string, employeeID *uint) (*dto.User, *utils.AppError) {
 	if employeeID != nil {
 		usersQuery = usersQuery.Where(
 			q.User.Role.Eq(string(constants.RoleCustomer)),
-			q.User.RegisteredByID.Eq(databaseIDFromUint(*employeeID)),
+			q.User.RegisteredByID.Eq(database.IDFromUint(*employeeID)),
 		)
 	}
 	user, err := usersQuery.First()
@@ -77,7 +80,7 @@ func GetUserByID(id string, employeeID *uint) (*dto.User, *utils.AppError) {
 }
 
 func UpdateUser(id string, name, phone *string, role *constants.Role, address *string, employeeID *uint) (*models.User, *utils.AppError) {
-	userID, err := parseDatabaseID(id)
+	userID, err := database.ParseID(id)
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusNotFound, "Pengguna tidak ditemukan")
 	}
@@ -88,7 +91,7 @@ func UpdateUser(id string, name, phone *string, role *constants.Role, address *s
 		return nil, utils.NewAppError(http.StatusNotFound, "Pengguna tidak ditemukan")
 	}
 
-	if employeeID != nil && (user.RegisteredByID == nil || *user.RegisteredByID != databaseIDFromUint(*employeeID)) {
+	if employeeID != nil && (user.RegisteredByID == nil || *user.RegisteredByID != database.IDFromUint(*employeeID)) {
 		return nil, utils.NewAppError(http.StatusForbidden, "Anda tidak memiliki akses untuk mengubah pelanggan ini")
 	}
 
@@ -111,7 +114,7 @@ func UpdateUser(id string, name, phone *string, role *constants.Role, address *s
 }
 
 func DeleteUser(id string) *utils.AppError {
-	userID, err := parseDatabaseID(id)
+	userID, err := database.ParseID(id)
 	if err != nil {
 		return utils.NewAppError(http.StatusNotFound, "Pengguna tidak ditemukan")
 	}
@@ -128,7 +131,7 @@ func DeleteUser(id string) *utils.AppError {
 }
 
 func ResetUserIP(id string) *utils.AppError {
-	userID, err := parseDatabaseID(id)
+	userID, err := database.ParseID(id)
 	if err != nil {
 		return utils.NewAppError(http.StatusNotFound, "Pengguna tidak ditemukan")
 	}
@@ -141,6 +144,55 @@ func ResetUserIP(id string) *utils.AppError {
 	user.DeviceID = nil
 	if err := q.User.WithContext(context.Background()).Save(user); err != nil {
 		return utils.NewAppError(http.StatusInternalServerError, "Gagal me-reset IP pengguna")
+	}
+	return nil
+}
+
+func UpdateProfile(userID float64, name, phone, address *string) (*models.User, *utils.AppError) {
+	q := query.Use(config.DB)
+	user, err := q.User.WithContext(context.Background()).Where(q.User.ID.Eq(int64(userID))).First()
+	if err != nil {
+		return nil, utils.NewAppError(http.StatusNotFound, "Pengguna tidak ditemukan")
+	}
+
+	if name != nil {
+		user.Name = *name
+	}
+	if phone != nil {
+		user.Phone = *phone
+	}
+	if address != nil {
+		user.Address = address
+	}
+
+	if err := q.User.WithContext(context.Background()).Save(user); err != nil {
+		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal memperbarui profil")
+	}
+	return user, nil
+}
+
+func UpdatePassword(userID float64, oldPassword, newPassword string) *utils.AppError {
+	q := query.Use(config.DB)
+	user, err := q.User.WithContext(context.Background()).Where(q.User.ID.Eq(int64(userID))).First()
+	if err != nil {
+		return utils.NewAppError(http.StatusNotFound, "Pengguna tidak ditemukan")
+	}
+
+	if user.Role != string(constants.RoleAdmin) {
+		return utils.NewAppError(http.StatusForbidden, "Fitur ganti password hanya untuk admin")
+	}
+	if user.Password == nil || bcrypt.CompareHashAndPassword([]byte(*user.Password), []byte(oldPassword)) != nil {
+		return utils.NewAppError(http.StatusUnauthorized, "Password lama salah")
+	}
+
+	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(newPassword), bcrypt.DefaultCost)
+	if err != nil {
+		return utils.NewAppError(http.StatusInternalServerError, "Gagal mengenkripsi password")
+	}
+	password := string(hashedPassword)
+	user.Password = &password
+	if err := q.User.WithContext(context.Background()).Save(user); err != nil {
+		return utils.NewAppError(http.StatusInternalServerError, "Gagal menyimpan password baru")
 	}
 	return nil
 }

@@ -169,7 +169,7 @@ func (h *userHandlers) GetCustomerSubscription(c *gin.Context) {
 		}
 	}
 
-	subscription, appErr := services.GetCustomerSubscription(customerID)
+	subscription, appErr := services.GetSubscriptionByCustomerID(customerID)
 	if appErr != nil {
 		c.JSON(appErr.StatusCode, gin.H{"error": appErr.Message})
 		return

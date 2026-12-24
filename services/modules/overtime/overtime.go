@@ -1,6 +1,7 @@
-package services
+package overtimeServicesModules
 
 import (
+	"app-netverse/database"
 	"context"
 	"math"
 	"net/http"
@@ -24,7 +25,7 @@ func CreateOvertime(userID uint, title, description, date string, startTime, end
 	endTimeValue := endTime
 
 	overtime := &models.Overtime{
-		UserID:      databaseIDFromUint(userID),
+		UserID:      database.IDFromUint(userID),
 		Title:       title,
 		Description: &descriptionValue,
 		Date:        date,
@@ -52,7 +53,7 @@ func GetAllOvertimes() ([]dto.Overtime, *utils.AppError) {
 func GetUserOvertimes(userID uint) ([]dto.Overtime, *utils.AppError) {
 	q := query.Use(config.DB)
 	overtimes, err := q.Overtime.WithContext(context.Background()).
-		Where(q.Overtime.UserID.Eq(databaseIDFromUint(userID))).
+		Where(q.Overtime.UserID.Eq(database.IDFromUint(userID))).
 		Order(q.Overtime.Date.Desc(), q.Overtime.StartTime.Desc()).Find()
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mengambil data lembur")
@@ -61,7 +62,7 @@ func GetUserOvertimes(userID uint) ([]dto.Overtime, *utils.AppError) {
 }
 
 func GetOvertimeByID(id string) (*dto.Overtime, *utils.AppError) {
-	overtimeID, err := parseDatabaseID(id)
+	overtimeID, err := database.ParseID(id)
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusNotFound, "Data lembur tidak ditemukan")
 	}
@@ -74,7 +75,7 @@ func GetOvertimeByID(id string) (*dto.Overtime, *utils.AppError) {
 }
 
 func UpdateOvertime(id string, title, description, date string, startTime, endTime time.Time, userID uint) (*dto.Overtime, *utils.AppError) {
-	overtimeID, err := parseDatabaseID(id)
+	overtimeID, err := database.ParseID(id)
 	if err != nil {
 		return nil, utils.NewAppError(http.StatusNotFound, "Data lembur tidak ditemukan")
 	}
@@ -96,7 +97,7 @@ func UpdateOvertime(id string, title, description, date string, startTime, endTi
 	overtime.StartTime = &startTimeValue
 	overtime.EndTime = &endTimeValue
 	overtime.Price = math.Round((durationMinutes / 60.0) * 5000.0)
-	overtime.UserID = databaseIDFromUint(userID)
+	overtime.UserID = database.IDFromUint(userID)
 
 	if err := q.Overtime.WithContext(context.Background()).Save(overtime); err != nil {
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal memperbarui data lembur")
@@ -105,7 +106,7 @@ func UpdateOvertime(id string, title, description, date string, startTime, endTi
 }
 
 func DeleteOvertime(id string) *utils.AppError {
-	overtimeID, err := parseDatabaseID(id)
+	overtimeID, err := database.ParseID(id)
 	if err != nil {
 		return utils.NewAppError(http.StatusNotFound, "Data lembur tidak ditemukan")
 	}
