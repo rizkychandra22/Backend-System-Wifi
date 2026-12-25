@@ -14,6 +14,8 @@ import (
 
 const MaxPaymentProofSize int64 = 5 << 20
 
+const paymentProofDirectory = "app/private/payment-proof"
+
 func SavePaymentProof(header *multipart.FileHeader) (string, error) {
 	if header == nil || header.Size <= 0 {
 		return "", errors.New("file bukti kosong")
@@ -42,7 +44,7 @@ func SavePaymentProof(header *multipart.FileHeader) (string, error) {
 		return "", err
 	}
 
-	if err := os.MkdirAll(filepath.Join("storage", "payment-proofs"), 0750); err != nil {
+	if err := os.MkdirAll(filepath.Join("storage", filepath.FromSlash(paymentProofDirectory)), 0750); err != nil {
 		return "", err
 	}
 	var randomName [16]byte
@@ -50,7 +52,7 @@ func SavePaymentProof(header *multipart.FileHeader) (string, error) {
 		return "", err
 	}
 	filename := hex.EncodeToString(randomName[:]) + extension
-	relativePath := filepath.ToSlash(filepath.Join("payment-proofs", filename))
+	relativePath := filepath.ToSlash(filepath.Join(filepath.FromSlash(paymentProofDirectory), filename))
 	absolutePath, err := paymentProofAbsolutePath(relativePath)
 	if err != nil {
 		return "", err
@@ -100,10 +102,12 @@ func paymentProofAbsolutePath(relativePath string) (string, error) {
 	if filepath.IsAbs(cleanPath) || cleanPath == "." || cleanPath == ".." || strings.HasPrefix(cleanPath, ".."+string(filepath.Separator)) {
 		return "", errors.New("path bukti pembayaran tidak valid")
 	}
-	if filepath.Dir(cleanPath) != "payment-proofs" {
+
+	storageDirectory := filepath.FromSlash(paymentProofDirectory)
+	if filepath.Dir(cleanPath) != storageDirectory {
 		return "", errors.New("path bukti pembayaran tidak valid")
 	}
-	root, err := filepath.Abs(filepath.Join("storage", "payment-proofs"))
+	root, err := filepath.Abs(filepath.Join("storage", storageDirectory))
 	if err != nil {
 		return "", err
 	}
