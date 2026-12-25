@@ -104,7 +104,8 @@ func paymentProofAbsolutePath(relativePath string) (string, error) {
 	}
 
 	storageDirectory := filepath.FromSlash(paymentProofDirectory)
-	if filepath.Dir(cleanPath) != storageDirectory {
+	storedDirectory := filepath.Dir(cleanPath)
+	if storedDirectory != storageDirectory && storedDirectory != "payment-proofs" {
 		return "", errors.New("path bukti pembayaran tidak valid")
 	}
 	root, err := filepath.Abs(filepath.Join("storage", storageDirectory))
