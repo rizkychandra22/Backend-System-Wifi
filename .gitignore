@@ -17,6 +17,7 @@ app-main
 
 # Environment files
 *.sql
+!scripts/setup-postgres-owner.sql
 .env
 .env.*
 tmp/
