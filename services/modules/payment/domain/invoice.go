@@ -51,10 +51,20 @@ func (p *paymentInvoice) CreatePayment(customerID, _ uint, createdByID uint, pay
 			appErr = utils.NewAppError(http.StatusNotFound, "Paket WiFi langganan tidak ditemukan")
 			return err
 		}
-		period := utils.BillingDate(subscription.NextDueDate)
+		period := utils.BillingPeriodDate(subscription.NextDueDate)
+		_, _, windowOpen := utils.PaymentWindow(subscription.NextDueDate, utils.BillingNow())
+		if !windowOpen {
+			appErr = utils.NewAppError(http.StatusConflict, "Pembayaran hanya dapat diinput mulai H-7 sampai H+3 dari tanggal jatuh tempo")
+			return errors.New(appErr.Message)
+		}
 
 		_, err = tx.PaymentSubmission.WithContext(ctx).
 			Where(tx.PaymentSubmission.CustomerID.Eq(customerID64), tx.PaymentSubmission.BillingPeriod.Eq(period), tx.PaymentSubmission.Status.Eq(constants.PaymentSubmissionPending)).First()
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			legacyPeriod := period.AddDate(0, 0, -1)
+			_, err = tx.PaymentSubmission.WithContext(ctx).
+				Where(tx.PaymentSubmission.CustomerID.Eq(customerID64), tx.PaymentSubmission.BillingPeriod.Eq(legacyPeriod), tx.PaymentSubmission.Status.Eq(constants.PaymentSubmissionPending)).First()
+		}
 		if err == nil {
 			appErr = utils.NewAppError(http.StatusConflict, "Bukti pembayaran bulan ini masih menunggu pemeriksaan")
 			return errors.New(appErr.Message)
@@ -65,6 +75,11 @@ func (p *paymentInvoice) CreatePayment(customerID, _ uint, createdByID uint, pay
 		}
 		_, err = tx.Payment.WithContext(ctx).
 			Where(tx.Payment.CustomerID.Eq(customerID64), tx.Payment.BillingPeriod.Eq(period)).First()
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			legacyPeriod := period.AddDate(0, 0, -1)
+			_, err = tx.Payment.WithContext(ctx).
+				Where(tx.Payment.CustomerID.Eq(customerID64), tx.Payment.BillingPeriod.Eq(legacyPeriod)).First()
+		}
 		if err == nil {
 			appErr = utils.NewAppError(http.StatusConflict, "Pembayaran bulan ini sudah tercatat")
 			return errors.New(appErr.Message)
