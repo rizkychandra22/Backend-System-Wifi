@@ -3,8 +3,8 @@ package middlewares
 import (
 	"fmt"
 	"net/http"
-	"os"
 	"strings"
+	"app-netverse/config"
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
@@ -27,14 +27,19 @@ func RequireAuth(c *gin.Context) {
 	}
 
 	tokenString := parts[1]
-	jwtSecret := os.Getenv("JWT_SECRET")
+	jwtSecret, err := config.JWTSecret()
+	if err != nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Autentikasi tidak tersedia"})
+		c.Abort()
+		return
+	}
 
 	token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
 		// Validate the alg is what you expect
 		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
 		}
-		return []byte(jwtSecret), nil
+		return jwtSecret, nil
 	})
 
 	if err != nil || !token.Valid {
