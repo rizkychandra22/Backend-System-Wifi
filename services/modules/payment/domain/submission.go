@@ -52,23 +52,34 @@ func (p *paymentSubmission) GetCurrentBill(customerID uint) (*dto.CurrentBill, *
 		return nil, utils.NewAppError(http.StatusInternalServerError, "Gagal mengambil paket langganan")
 	}
 
-	period := utils.BillingDate(subscription.NextDueDate)
+	period := utils.BillingPeriodDate(subscription.NextDueDate)
+	windowStart, windowEnd, windowOpen := utils.PaymentWindow(subscription.NextDueDate, utils.BillingNow())
 	packagePrice, ppn, totalAmount := utils.CalculateBillAmounts(wifiPackage.Price)
 	bill := &dto.CurrentBill{
-		CustomerID:     customerID,
-		SubscriptionID: uint(subscription.ID),
-		WifiPackage:    *wifiPackage,
-		BillingPeriod:  period,
-		BillingDay:     int(subscription.BillingDay),
-		PackagePrice:   packagePrice,
-		PPN:            ppn,
-		TotalAmount:    totalAmount,
-		Status:         "unpaid",
-		CanSubmit:      true,
+		CustomerID:         customerID,
+		SubscriptionID:     uint(subscription.ID),
+		WifiPackage:        *wifiPackage,
+		BillingPeriod:      period,
+		BillingDay:         int(subscription.BillingDay),
+		PaymentWindowStart: windowStart,
+		PaymentWindowEnd:   windowEnd,
+		PackagePrice:       packagePrice,
+		PPN:                ppn,
+		TotalAmount:        totalAmount,
+		Status:             "unpaid",
+		CanSubmit:          windowOpen,
+	}
+	if !windowOpen {
+		bill.Status = "window_closed"
 	}
 
 	payment, err := q.Payment.WithContext(context.Background()).
 		Where(q.Payment.CustomerID.Eq(customerID64), q.Payment.BillingPeriod.Eq(period)).First()
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		legacyPeriod := period.AddDate(0, 0, -1)
+		payment, err = q.Payment.WithContext(context.Background()).
+			Where(q.Payment.CustomerID.Eq(customerID64), q.Payment.BillingPeriod.Eq(legacyPeriod)).First()
+	}
 	if err == nil {
 		bill.Status = "paid"
 		bill.CanSubmit = false
@@ -84,6 +95,11 @@ func (p *paymentSubmission) GetCurrentBill(customerID uint) (*dto.CurrentBill, *
 
 	pending, err := q.PaymentSubmission.WithContext(context.Background()).
 		Where(q.PaymentSubmission.CustomerID.Eq(customerID64), q.PaymentSubmission.BillingPeriod.Eq(period), q.PaymentSubmission.Status.Eq(constants.PaymentSubmissionPending)).First()
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		legacyPeriod := period.AddDate(0, 0, -1)
+		pending, err = q.PaymentSubmission.WithContext(context.Background()).
+			Where(q.PaymentSubmission.CustomerID.Eq(customerID64), q.PaymentSubmission.BillingPeriod.Eq(legacyPeriod), q.PaymentSubmission.Status.Eq(constants.PaymentSubmissionPending)).First()
+	}
 	if err == nil {
 		bill.Status = constants.PaymentSubmissionPending
 		bill.CanSubmit = false
@@ -143,9 +159,19 @@ func (p *paymentSubmission) CreatePaymentSubmission(customerID uint, method, pro
 			return err
 		}
 
-		period := utils.BillingDate(subscription.NextDueDate)
+		period := utils.BillingPeriodDate(subscription.NextDueDate)
+		_, _, windowOpen := utils.PaymentWindow(subscription.NextDueDate, utils.BillingNow())
+		if !windowOpen {
+			appErr = utils.NewAppError(http.StatusConflict, "Pembayaran hanya dapat diajukan mulai H-7 sampai H+3 dari tanggal jatuh tempo")
+			return errors.New(appErr.Message)
+		}
 		_, err = tx.Payment.WithContext(ctx).
 			Where(tx.Payment.CustomerID.Eq(customerID64), tx.Payment.BillingPeriod.Eq(period)).First()
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			legacyPeriod := period.AddDate(0, 0, -1)
+			_, err = tx.Payment.WithContext(ctx).
+				Where(tx.Payment.CustomerID.Eq(customerID64), tx.Payment.BillingPeriod.Eq(legacyPeriod)).First()
+		}
 		if err == nil {
 			appErr = utils.NewAppError(http.StatusConflict, "Tagihan untuk bulan ini sudah lunas")
 			return errors.New(appErr.Message)
@@ -156,6 +182,11 @@ func (p *paymentSubmission) CreatePaymentSubmission(customerID uint, method, pro
 		}
 		_, err = tx.PaymentSubmission.WithContext(ctx).
 			Where(tx.PaymentSubmission.CustomerID.Eq(customerID64), tx.PaymentSubmission.BillingPeriod.Eq(period), tx.PaymentSubmission.Status.Eq(constants.PaymentSubmissionPending)).First()
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			legacyPeriod := period.AddDate(0, 0, -1)
+			_, err = tx.PaymentSubmission.WithContext(ctx).
+				Where(tx.PaymentSubmission.CustomerID.Eq(customerID64), tx.PaymentSubmission.BillingPeriod.Eq(legacyPeriod), tx.PaymentSubmission.Status.Eq(constants.PaymentSubmissionPending)).First()
+		}
 		if err == nil {
 			appErr = utils.NewAppError(http.StatusConflict, "Bukti pembayaran bulan ini masih menunggu pemeriksaan")
 			return errors.New(appErr.Message)
@@ -315,9 +346,29 @@ func (p *paymentSubmission) ReviewPaymentSubmission(id string, reviewerID uint, 
 			appErr = utils.NewAppError(http.StatusConflict, "Data langganan tidak cocok dengan pengajuan pembayaran")
 			return errors.New(appErr.Message)
 		}
-		if status == constants.PaymentSubmissionApproved && (subscription.Status == nil || *subscription.Status != "active" || utils.BillingDate(subscription.NextDueDate) != utils.BillingDate(submission.BillingPeriod)) {
-			appErr = utils.NewAppError(http.StatusConflict, "Periode langganan telah berubah; pengajuan ini tidak dapat diproses")
-			return errors.New(appErr.Message)
+		if status == constants.PaymentSubmissionApproved {
+			if subscription.Status == nil || *subscription.Status != "active" {
+				appErr = utils.NewAppError(http.StatusConflict, "Periode langganan telah berubah; pengajuan ini tidak dapat diproses")
+				return errors.New(appErr.Message)
+			}
+
+			currentPeriod := utils.BillingPeriodDate(subscription.NextDueDate)
+			submissionPeriod := utils.BillingPeriodDate(submission.BillingPeriod)
+			if !currentPeriod.Equal(submissionPeriod) {
+				// Submissions created before BillingPeriodDate could be stored one day
+				// early when a WIB midnight was cast to PostgreSQL DATE. Accept only
+				// that exact legacy offset and only when it was submitted in-window.
+				legacyPreviousDay := submissionPeriod.Equal(currentPeriod.AddDate(0, 0, -1))
+				submittedInWindow := false
+				if submission.CreatedAt != nil {
+					_, _, submittedInWindow = utils.PaymentWindow(subscription.NextDueDate, *submission.CreatedAt)
+				}
+				if !legacyPreviousDay || !submittedInWindow {
+					appErr = utils.NewAppError(http.StatusConflict, "Periode langganan telah berubah; pengajuan ini tidak dapat diproses")
+					return errors.New(appErr.Message)
+				}
+				submission.BillingPeriod = currentPeriod
+			}
 		}
 
 		reviewedAt := utils.BillingNow()

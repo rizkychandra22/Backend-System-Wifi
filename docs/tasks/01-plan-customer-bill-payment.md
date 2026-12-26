@@ -121,7 +121,7 @@ Endpoint berikut sudah tersedia pada branch backend ini.
 
 ## 8. Bukti pembayaran dan keamanan file
 
-- Simpan di `storage/payment-proofs` menggunakan nama acak backend; jangan gunakan nama file dari client sebagai path.
+- Simpan di `storage/app/private/payment-proof` menggunakan nama acak backend; jangan gunakan nama file dari client sebagai path.
 - Tipe awal: JPEG, PNG, WebP, PDF. Validasi MIME dari isi file selain ekstensi. Batas awal 5 MB.
 - Jangan expose direktori melalui static public route. Route view/download memeriksa JWT, role, dan kepemilikan.
 - Jika DB gagal setelah file ditulis, hapus file orphan. File lama baru dibersihkan setelah penggantian bukti berhasil.
@@ -159,7 +159,7 @@ Selesai pada backend:
 
 1. Menambahkan model submission, kolom periode dan referensi pada payment, serta timestamp mulai/batal subscription. Startup memakai `AutoMigrate` yang sudah ada.
 2. Menyediakan GET, start, dan cancel subscription sendiri dengan identitas customer dari JWT.
-3. Menyimpan bukti secara privat di `storage/payment-proofs`, membatasi isi ke JPEG/PNG/WebP/PDF maksimal 5 MB, dan menyajikannya hanya lewat endpoint terautentikasi.
+3. Menyimpan bukti secara privat di `storage/app/private/payment-proof`, membatasi isi ke JPEG/PNG/WebP/PDF maksimal 5 MB, dan menyajikannya hanya lewat endpoint terautentikasi.
 4. Menyediakan current bill dan upload pengajuan customer tanpa mempercayai nilai customer/paket/harga/periode dari client.
 5. Menyediakan antrean dan review approve/reject dengan reviewer, waktu, alasan, dan batas akses karyawan.
 6. Membuat input pembayaran petugas dan approval atomik dengan row lock; membatasi pembayaran satu kali per periode dan menghapus lock 14 hari.

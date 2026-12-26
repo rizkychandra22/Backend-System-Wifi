@@ -25,6 +25,21 @@ func BillingDate(value time.Time) time.Time {
 	return time.Date(value.Year(), value.Month(), value.Day(), 0, 0, 0, 0, billingLocation)
 }
 
+// BillingPeriodDate keeps the WIB calendar date while storing date-only values
+// at UTC midnight, so PostgreSQL DATE comparisons do not shift the day.
+func BillingPeriodDate(value time.Time) time.Time {
+	local := value.In(billingLocation)
+	return time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
+}
+
+func PaymentWindow(dueDate, now time.Time) (start, end time.Time, open bool) {
+	dueDate = BillingDate(dueDate)
+	start = dueDate.AddDate(0, 0, -7)
+	end = dueDate.AddDate(0, 0, 3)
+	today := BillingDate(now)
+	return BillingPeriodDate(start), BillingPeriodDate(end), !today.Before(start) && !today.After(end)
+}
+
 func NextBillingDate(from time.Time, billingDay int) time.Time {
 	local := from.In(billingLocation)
 	monthStart := time.Date(local.Year(), local.Month()+1, 1, 0, 0, 0, 0, billingLocation)
